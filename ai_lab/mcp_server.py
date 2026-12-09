@@ -1,6 +1,6 @@
 """Optional local MCP server; synthetic public fixtures only."""
-from mcp.server.fastmcp import FastMCP
-mcp=FastMCP("revenue-assurance-demo")
+from mcp.server.mcpserver import MCPServer
+mcp=MCPServer("revenue-assurance-demo")
 @mcp.tool()
 def duplicate_usage() -> dict:
     """Return duplicate IDs from a fixed synthetic dataset; no external access."""
