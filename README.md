@@ -1,6 +1,14 @@
 # AI Engineering Research Lab
 
-AI-assisted, reproducible engineering research from specification to agent orchestration, MCP and enterprise architecture.
+Reproducible engineering research from specification to agent orchestration, MCP and enterprise architecture. Development provenance is documented in the [portfolio](https://github.com/shai-ar).
+
+[Engineering project board](https://github.com/users/shai-ar/projects/7) · [Portfolio roadmap](https://github.com/shai-ar/shai-ar/blob/main/ROADMAP.md)
+
+## Featured experiment: fail-closed coordinator
+
+[Architecture diagram and decision record](docs/coordinator-architecture.md) · [Implementation](ai_lab/coordinator.py) · [Tests](tests/test_coordinator.py)
+
+Run `python -m ai_lab.coordinator`. The deterministic coordinator requests human review only after unanimous explicit passes; deployment is never authorized. [Verified regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/48274038274).
 
 ## Start here
 - [20 engineering patterns](docs/patterns.md)
@@ -40,7 +48,7 @@ The local MCP adapter has passed actual stdio integration testing. Live model ex
 - Eight regression tests passed in 0.469 seconds (test suite duration, not a throughput benchmark).
 - Actual MCP subprocess initialization, tool discovery and invocation passed; standalone client returned the expected synthetic duplicate usage evidence.
 - Four-call specialist/supervisor orchestration passed with mocked model responses. No live Anthropic calls or native Claude Code agent-team execution verified.
-- Dependency fix: MCP 1.12.4 with Pydantic 2.13.5; Anthropic SDK 0.64.0. Transitive dependencies are not fully locked.
+- Historical run dependencies: MCP 1.12.4 with Pydantic 2.13.5; Anthropic SDK 0.64.0. See current [dependency manifest](requirements-ai.txt) for subsequent security updates. Transitive dependencies are not fully locked.
 - Nonfatal Pydantic forward-reference and checkout action runtime warnings remain.
 
 ### Reproduce locally
