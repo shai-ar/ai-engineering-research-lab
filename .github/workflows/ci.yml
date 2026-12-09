@@ -18,3 +18,4 @@ jobs:
       - run: python3 -m pip install -r requirements-ai.txt
       - run: python3 -m unittest discover -s tests -v
       - run: python3 -m ai_lab.mcp_client
+      - run: python3 -m ai_lab.coordinator
