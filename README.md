@@ -8,9 +8,9 @@ AI-assisted, reproducible engineering research from specification to agent orche
 - [Executable specification and policy engine](ai_lab/contracts.py)
 - [Acceptance tests](tests/test_contracts.py)
 
-Run Python 3.11+: `python -m unittest discover -s tests -v`.
+Install the AI dependencies before running the full regression suite (CI verified on Python 3.14).
 
-Initial release is an offline reference implementation, not a live LLM or MCP deployment. Research patterns are explicitly distinguished from implemented features. No production or independent review claims.
+The initial offline reference has been extended with a verified local MCP transport and an opt-in Anthropic API workflow; neither is a production deployment. Research patterns are explicitly distinguished from implemented features. No production or independent review claims.
 
 [Parent engineering portfolio](https://github.com/shai-ar/engineering-portfolio)
 
@@ -29,4 +29,36 @@ Configuration and architecture examples; live Claude Code execution not verified
 - [Optional local MCP adapter](docs/mcp-local.md)
 - [High-volume capacity study](docs/capacity-study.md)
 
-The MCP adapter requires separate SDK installation and verification. No live model execution claimed.
+The local MCP adapter has passed actual stdio integration testing. Live model execution remains unverified.
+
+## Verified MCP runtime and agent orchestration
+
+[![Specification regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/shai-ar/ai-engineering-research-lab/actions/workflows/ci.yml)
+
+**Evidence:** [CI run #25, 2026-12-09](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/48214254630), [tested commit](https://github.com/shai-ar/ai-engineering-research-lab/commit/4761226b0c4cb3bae217c93c91ce171ae48e9e69).
+
+- Eight regression tests passed in 0.469 seconds (test suite duration, not a throughput benchmark).
+- Actual MCP subprocess initialization, tool discovery and invocation passed; standalone client returned the expected synthetic duplicate usage evidence.
+- Four-call specialist/supervisor orchestration passed with mocked model responses. No live Anthropic calls or native Claude Code agent-team execution verified.
+- Dependency fix: MCP 1.12.4 with Pydantic 2.13.5; Anthropic SDK 0.64.0. Transitive dependencies are not fully locked.
+- Nonfatal Pydantic forward-reference and checkout action runtime warnings remain.
+
+### Reproduce locally
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-ai.txt
+python -m unittest discover -s tests -v
+python -m ai_lab.mcp_client
+```
+
+Observed MCP output:
+
+```json
+{"duplicates": ["usage-1"], "source": "synthetic"}
+```
+
+For optional live execution, configure ANTHROPIC_API_KEY securely in the local environment and set ANTHROPIC_MODEL to an available model ID, then run `python -m ai_lab.live_team`. This can incur API charges. Never commit credentials.
+
+Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [specialist team](ai_lab/live_team.py), [integration tests](tests/test_live_team.py).
