@@ -21,3 +21,12 @@ Initial release is an offline reference implementation, not a live LLM or MCP de
 - [Product and system design playbook: 40 patterns](https://github.com/shai-ar/ai-engineering-research-lab/blob/main/docs/product-system-design.md)
 
 Configuration and architecture examples; live Claude Code execution not verified.
+
+## Runnable investigation and integration experiments
+
+- `python -m ai_lab.demo` — local durable investigation
+- [Implementation evidence and limitations](docs/implementation-evidence.md)
+- [Optional local MCP adapter](docs/mcp-local.md)
+- [High-volume capacity study](docs/capacity-study.md)
+
+The MCP adapter requires separate SDK installation and verification. No live model execution claimed.
