@@ -1,2 +1,4 @@
 mcp==1.12.4
 anthropic==0.64.0
+# MCP 1.12.4 imports eval_type_backport, removed in Pydantic 2.14.
+pydantic==2.13.5
