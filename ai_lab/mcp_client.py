@@ -11,7 +11,7 @@ async def evidence():
             if {t.name for t in tools.tools}!={"duplicate_usage"}:
                 raise RuntimeError("unexpected tool inventory")
             result=await session.call_tool("duplicate_usage",{})
-            if result.isError: raise RuntimeError("tool failed")
+            if result.is_error: raise RuntimeError("tool failed")
             data=json.loads(next(c.text for c in result.content if c.type=="text"))
             if data!={"duplicates":["usage-1"],"source":"synthetic"}:
                 raise RuntimeError("unexpected evidence")
