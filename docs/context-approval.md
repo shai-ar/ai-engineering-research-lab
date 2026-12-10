@@ -20,3 +20,7 @@ From repository root: `python -m ai_lab.context_approval` and `python -m unittes
 - [MCP 2026-07-28 tool specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/server/tools.mdx): validate tool inputs/results and treat annotations as untrusted.
 - [MCP maintainers, Tool Annotations as Risk Vocabulary, 2026-03-16](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/): distinguish hints from enforcement.
 - [NSA MCP security design considerations, 2026](https://media.defense.gov/2026/Jun/02/2003943289/-1/-1/0/CSI_MCP_SECURITY.PDF): context binding and chained output validation.
+
+## Concurrent consumption regression — 2026-12-11
+
+AI-assisted follow-up: two independent SQLite connections race to consume the same approval, synchronized by a bounded barrier. The expected invariant is exactly one successful enqueue and one durable queue row. This is a local correctness test, not a throughput or distributed concurrency benchmark. See PR #10 CI for actual execution evidence. SQLite serializes writers; see [SQLite isolation](https://www.sqlite.org/isolation.html).

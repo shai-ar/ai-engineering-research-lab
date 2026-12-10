@@ -44,3 +44,23 @@ class ApprovalTests(unittest.TestCase):
     def test_invalid_request(self):
         with self.assertRaises(ValueError):
             self.s.request("tenant-a", self.a, "production", 100)
+
+    def test_concurrent_consumption(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        self.assertTrue(self.s.approve("tenant-a", self.key, "reviewer", 101))
+        barrier = Barrier(2)
+
+        def attempt():
+            store = ApprovalStore(self.path)
+            try:
+                barrier.wait(timeout=5)
+                return store.enqueue("tenant-a", self.key, self.a, "sandbox", 102)
+            finally:
+                store.close()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: attempt(), range(2)))
+        self.assertEqual(sorted(results), [False, True])
+        self.assertEqual(self.s.db.execute(
+            "SELECT count(*) FROM release_queue").fetchone()[0], 1)
