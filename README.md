@@ -71,6 +71,10 @@ For optional live execution, configure ANTHROPIC_API_KEY securely in the local e
 
 Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [specialist team](ai_lab/live_team.py), [integration tests](tests/test_live_team.py).
 
+## Offline output normalization (proposed)
+
+[Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed, full CI and specialist integration pending. No authorization or live SDK execution claimed.
+
 ## Rights and responsible contributions
 
 [Rights notice](NOTICE.md) · [Security policy](SECURITY.md) · [Contribution policy](CONTRIBUTING.md). Existing licenses and GitHub viewing and forking rights remain unaffected.
