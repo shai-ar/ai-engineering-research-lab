@@ -71,6 +71,10 @@ For optional live execution, configure ANTHROPIC_API_KEY securely in the local e
 
 Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [specialist team](ai_lab/live_team.py), [integration tests](tests/test_live_team.py).
 
+## Offline pre-call authorization (research draft)
+
+[Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. Vendor integration and full CI verification remain pending; no live execution claimed. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
+
 ## Rights and responsible contributions
 
 [Rights notice](NOTICE.md) · [Security policy](SECURITY.md) · [Contribution policy](CONTRIBUTING.md). Existing licenses and GitHub viewing and forking rights remain unaffected.
