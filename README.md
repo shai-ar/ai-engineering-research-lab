@@ -1,6 +1,6 @@
 # AI Engineering Research Lab
 
-Reproducible engineering research from specification to agent orchestration, MCP and enterprise architecture. Development provenance is documented in the [portfolio](https://github.com/shai-ar).
+Reproducible engineering research from specification to agent orchestration, MCP and enterprise architecture. Part of the [engineering portfolio](https://github.com/shai-ar/engineering-portfolio).
 
 [Engineering project board](https://github.com/users/shai-ar/projects/7) · [Portfolio roadmap](https://github.com/shai-ar/shai-ar/blob/main/ROADMAP.md)
 
