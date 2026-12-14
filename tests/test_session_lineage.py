@@ -1,11 +1,13 @@
 """Offline regression for tenant-scoped session lineage."""
+import sqlite3
 import tempfile
+from contextlib import closing
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
-from ai_lab.session_lineage import SessionConflict, SessionStore
+from ai_lab.session_lineage import SessionBusy, SessionConflict, SessionStore
 
 
 class SessionLineageTests(unittest.TestCase):
@@ -62,6 +64,25 @@ class SessionLineageTests(unittest.TestCase):
                     with self.assertRaises(SessionConflict):
                         call()
         self.assertEqual(self.store.resume("alpha", self.sid)[:2], (0, {"items": [1]}))
+
+    def test_contention_retry_preserves_checkpoint(self):
+        store = SessionStore(self.path, timeout=0)
+        with closing(sqlite3.connect(self.path)) as lock:
+            lock.execute("BEGIN IMMEDIATE")
+            try:
+                with self.assertRaises(SessionBusy):
+                    store.checkpoint("alpha", self.sid, 0, {"items": [9]})
+            finally:
+                lock.rollback()
+        self.assertEqual(store.resume("alpha", self.sid)[:2], (0, {"items": [1]}))
+        self.assertEqual(store.checkpoint("alpha", self.sid, 0, {"items": [9]}), 1)
+        with self.assertRaises(SessionConflict):
+            store.checkpoint("alpha", self.sid, 0, {"items": [9]})
+
+    def test_invalid_timeout(self):
+        for timeout in (-1, 61, True, float("nan"), float("inf"), "0"):
+            with self.assertRaises(ValueError):
+                SessionStore(self.path, timeout=timeout)
 
     def test_concurrent_checkpoint_single_winner(self):
         barrier = Barrier(2)
