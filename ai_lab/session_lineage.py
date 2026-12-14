@@ -1,7 +1,8 @@
 """Offline tenant-scoped session snapshots; caller must authenticate tenant."""
 import json
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
+from math import isfinite
 from uuid import uuid4
 
 
@@ -9,14 +10,32 @@ class SessionConflict(Exception):
     """Missing, inaccessible or stale session."""
 
 
+class SessionBusy(Exception):
+    """Storage contention; retry only under a bounded caller policy."""
+
+
 class SessionStore:
-    def __init__(self, path):
+    def __init__(self, path, *, timeout=5.0):
+        if type(timeout) not in (int, float) or not isfinite(timeout) or not 0 <= timeout <= 60:
+            raise ValueError("timeout must be between 0 and 60 seconds")
         self.path = path
-        with closing(sqlite3.connect(path)) as db, db:
+        self.timeout = timeout
+        with self._connection() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS sessions (
                 tenant TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL,
                 state TEXT NOT NULL, parent TEXT, parent_version INTEGER,
                 PRIMARY KEY (tenant, id))""")
+
+    @contextmanager
+    def _connection(self):
+        try:
+            with closing(sqlite3.connect(self.path, timeout=self.timeout)) as db, db:
+                yield db
+        except sqlite3.OperationalError as exc:
+            code = getattr(exc, "sqlite_errorcode", None)
+            if code is not None and code & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise SessionBusy("session storage busy") from None
+            raise
 
     @staticmethod
     def _tenant(tenant):
@@ -54,7 +73,7 @@ class SessionStore:
     def create(self, tenant, state):
         self._tenant(tenant)
         sid = uuid4().hex
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with self._connection() as db:
             db.execute("INSERT INTO sessions VALUES (?, ?, 0, ?, NULL, NULL)",
                        (tenant, sid, self._encode(state)))
         return sid
@@ -62,7 +81,7 @@ class SessionStore:
     def resume(self, tenant, sid):
         self._tenant(tenant)
         self._sid(sid)
-        with closing(sqlite3.connect(self.path)) as db:
+        with self._connection() as db:
             row = db.execute("SELECT version, state, parent, parent_version FROM sessions WHERE tenant=? AND id=?",
                              (tenant, sid)).fetchone()
         if row is None:
@@ -74,7 +93,7 @@ class SessionStore:
         self._sid(sid)
         if type(expected_version) is not int or not 0 <= expected_version < 2**63 - 1:
             raise SessionConflict("invalid version")
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with self._connection() as db:
             result = db.execute("UPDATE sessions SET version=version+1, state=? WHERE tenant=? AND id=? AND version=?",
                                 (self._encode(state), tenant, sid, expected_version))
             if result.rowcount != 1:
@@ -87,7 +106,7 @@ class SessionStore:
         if type(expected_version) is not int or not 0 <= expected_version < 2**63 - 1:
             raise SessionConflict("invalid version")
         child = uuid4().hex
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with self._connection() as db:
             result = db.execute("""INSERT INTO sessions
                 SELECT tenant, ?, 0, state, id, version FROM sessions
                 WHERE tenant=? AND id=? AND version=?""",
