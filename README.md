@@ -71,9 +71,9 @@ For optional live execution, configure ANTHROPIC_API_KEY securely in the local e
 
 Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [specialist team](ai_lab/live_team.py), [integration tests](tests/test_live_team.py).
 
-## Offline pre-call authorization (research draft)
+## Offline pre-call authorization (merged reference)
 
-[Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. Vendor integration and full CI verification remain pending; no live execution claimed. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
+[Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. [PR #12](https://github.com/shai-ar/ai-engineering-research-lab/pull/12) merged on 2026-12-13. Combined offline regression evidence is recorded in [PR #11](https://github.com/shai-ar/ai-engineering-research-lab/pull/11). Vendor-specific SDK integration and live execution remain unverified. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
 
 ## Offline output normalization (review candidate)
 
