@@ -39,7 +39,7 @@ class SessionLineageTests(unittest.TestCase):
 
     def test_stale_and_invalid_versions(self):
         self.store.checkpoint("alpha", self.sid, 0, {})
-        for version in (0, -1, True, "1"):
+        for version in (0, -1, True, "1", 2**63 - 1, 2**100):
             with self.subTest(version=version):
                 with self.assertRaises(SessionConflict):
                     self.store.checkpoint("alpha", self.sid, version, {})
@@ -48,10 +48,20 @@ class SessionLineageTests(unittest.TestCase):
         self.assertEqual(self.store.resume("alpha", self.sid)[0], 1)
 
     def test_malformed_state_does_not_mutate(self):
-        for state in ([], {"bad": float("nan")}, {"bad": object()}):
+        for state in ([], {"bad": float("nan")}, {"bad": object()}, {"nested": [{1: "lossy"}]}, {"tuple": (1, 2)}):
             with self.assertRaises((ValueError, TypeError)):
                 self.store.checkpoint("alpha", self.sid, 0, state)
         self.assertEqual(self.store.resume("alpha", self.sid)[0:2], (0, {"items": [1]}))
+
+    def test_malformed_identifiers(self):
+        for sid in ([], None, 123, "x", "z" * 32):
+            with self.subTest(sid=sid):
+                for call in (lambda: self.store.resume("alpha", sid),
+                             lambda: self.store.checkpoint("alpha", sid, 0, {}),
+                             lambda: self.store.fork("alpha", sid, 0)):
+                    with self.assertRaises(SessionConflict):
+                        call()
+        self.assertEqual(self.store.resume("alpha", self.sid)[:2], (0, {"items": [1]}))
 
     def test_concurrent_checkpoint_single_winner(self):
         barrier = Barrier(2)
