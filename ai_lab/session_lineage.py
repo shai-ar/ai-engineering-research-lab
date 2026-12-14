@@ -24,9 +24,31 @@ class SessionStore:
             raise SessionConflict("invalid tenant")
 
     @staticmethod
+    def _sid(sid):
+        if not isinstance(sid, str) or len(sid) != 32 or any(c not in "0123456789abcdef" for c in sid):
+            raise SessionConflict("invalid session identifier")
+
+    @staticmethod
+    def _validate_json(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if not isinstance(key, str):
+                    raise ValueError("state keys must be strings")
+                SessionStore._validate_json(item)
+        elif isinstance(value, list):
+            for item in value:
+                SessionStore._validate_json(item)
+        elif type(value) not in (str, int, float, bool, type(None)):
+            raise ValueError("state must contain JSON values")
+
+    @staticmethod
     def _encode(state):
         if not isinstance(state, dict):
             raise ValueError("state must be an object")
+        try:
+            SessionStore._validate_json(state)
+        except RecursionError:
+            raise ValueError("state nesting is invalid") from None
         return json.dumps(state, allow_nan=False, sort_keys=True)
 
     def create(self, tenant, state):
@@ -39,6 +61,7 @@ class SessionStore:
 
     def resume(self, tenant, sid):
         self._tenant(tenant)
+        self._sid(sid)
         with closing(sqlite3.connect(self.path)) as db:
             row = db.execute("SELECT version, state, parent, parent_version FROM sessions WHERE tenant=? AND id=?",
                              (tenant, sid)).fetchone()
@@ -48,7 +71,8 @@ class SessionStore:
 
     def checkpoint(self, tenant, sid, expected_version, state):
         self._tenant(tenant)
-        if type(expected_version) is not int or expected_version < 0:
+        self._sid(sid)
+        if type(expected_version) is not int or not 0 <= expected_version < 2**63 - 1:
             raise SessionConflict("invalid version")
         with closing(sqlite3.connect(self.path)) as db, db:
             result = db.execute("UPDATE sessions SET version=version+1, state=? WHERE tenant=? AND id=? AND version=?",
@@ -59,7 +83,8 @@ class SessionStore:
 
     def fork(self, tenant, sid, expected_version):
         self._tenant(tenant)
-        if type(expected_version) is not int or expected_version < 0:
+        self._sid(sid)
+        if type(expected_version) is not int or not 0 <= expected_version < 2**63 - 1:
             raise SessionConflict("invalid version")
         child = uuid4().hex
         with closing(sqlite3.connect(self.path)) as db, db:
