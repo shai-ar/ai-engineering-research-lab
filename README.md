@@ -73,7 +73,7 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 ## Offline pre-call authorization (research draft)
 
-[Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. Vendor integration and full CI verification remain pending; no live execution claimed. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
+[Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. Vendor SDK integration remains pending; no live execution claimed. Additional [registry-boundary regressions](https://github.com/shai-ar/ai-engineering-research-lab/pull/16) are under draft review. The PR records 31 passing tests in 0.872 seconds on 2026-12-14 ([CI job](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49346691728/job/151856371454), tested merge revision `abd90cfc6d8deb4a84604e4576300e5fb21057b4`). Four denial subcases verify no registry access; a synthetic timeout verifies no implicit retry. Reproduce on the review branch with `python -m unittest discover -s tests -p test_precall_registry_boundary.py -v`. This evidence predates the documentation update and does not establish durable retry or production integration. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
 
 ## Rights and responsible contributions
 
