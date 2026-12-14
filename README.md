@@ -82,3 +82,11 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 ## Durable approval experiment
 
 [Context-bound single-use approval](docs/context-approval.md) — synthetic release queue with atomic approval consumption; run `python -m ai_lab.context_approval`. No actual deployment or live model.
+
+## Tenant-scoped session persistence (research draft)
+
+[Implementation](ai_lab/session_lineage.py) · [Regression tests](tests/test_session_lineage.py) · [Review #15](https://github.com/shai-ar/ai-engineering-research-lab/pull/15) · [Acceptance criteria #7](https://github.com/shai-ar/ai-engineering-research-lab/issues/7).
+
+Run `python -m unittest discover -s tests -p test_session_lineage.py -v`. The standard-library SQLite reference uses tenant-scoped identifiers, atomic optimistic checkpoints and independent fork snapshots. Storage contention raises `SessionBusy`; callers must bound retries and re-read state before retrying ambiguous outcomes. The configurable SQLite lock wait defaults to five seconds (0–60 seconds supported); this is not an end-to-end deadline. Stale versions raise `SessionConflict`. No automatic retry or external side-effect idempotency is provided.
+
+[Prior verified baseline](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49205710997/job/151373479560): seven session tests and 36 total tests passed at head `8e474211d4e5225a23db1633bf44567b57fcee9c`. New contention and timeout tests require fresh CI. Caller authentication, encryption, distributed consistency, complete historical checkpoint retention and production deployment are outside this experiment.
