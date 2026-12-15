@@ -79,6 +79,9 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 [Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. Maintainer review remains pending. No authorization or live SDK execution claimed.
 
+
+Boundary regression follow-up ([PR #19](https://github.com/shai-ar/ai-engineering-research-lab/pull/19)): three additional offline tests cover seven input and parser boundary scenarios. On 2026-12-15, CI tested synthetic merge revision `709d520b451d525b290b766cca76a45d093c370c` (head `798e90a5`) and passed [37 tests in 1.065 s](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49461142075/job/152258218420), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49461142203) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49461142191). Reproduce with `python -m unittest discover -s tests -p 'test_output_normalization*.py' -v`. This is a stacked review candidate, not merged or deployed; subsequent revisions require fresh CI.
+
 ## Rights and responsible contributions
 
 [Rights notice](NOTICE.md) · [Security policy](SECURITY.md) · [Contribution policy](CONTRIBUTING.md). Existing licenses and GitHub viewing and forking rights remain unaffected.
