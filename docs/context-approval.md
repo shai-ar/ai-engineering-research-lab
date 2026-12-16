@@ -1,6 +1,6 @@
 # Context-bound durable human approval — 2026-12-10
 
-AI-assisted reference experiment; no live model, real human approval, or deployment is claimed.
+AI-assisted reference experiment and concurrency follow-up; no live model, real human approval, or deployment is claimed.
 
 ## Decision
 Treat model proposals and MCP annotations as untrusted. Bind a host-approved synthetic release request to tenant, exact artifact digest, operation version and sandbox environment. Persist the approval and consume it in the same SQLite transaction as an internal queue insertion. This extends the existing in-memory controls and checkpoint examples with durable single-use authorization, not a replacement for them.
@@ -23,4 +23,4 @@ From repository root: `python -m ai_lab.context_approval` and `python -m unittes
 
 ## Concurrent consumption regression — 2026-12-11
 
-AI-assisted follow-up: two independent SQLite connections race to consume the same approval, synchronized by a bounded barrier. The expected invariant is exactly one successful enqueue and one durable queue row. This is a local correctness test, not a throughput or distributed concurrency benchmark. See PR #10 CI for actual execution evidence. SQLite serializes writers; see [SQLite isolation](https://www.sqlite.org/isolation.html).
+Two independent SQLite connections race to consume the same approval, synchronized by a bounded barrier. The expected invariant is exactly one successful enqueue and one durable queue row. This is a local correctness test, not a throughput or distributed concurrency benchmark. See PR #10 CI for actual execution evidence. SQLite serializes writers; see [SQLite isolation](https://www.sqlite.org/isolation.html).

@@ -1,5 +1,6 @@
 ## Summary
 <!-- Describe the change and why it is needed. -->
+<!-- Identify assistance and its scope, third-party material and applicable licenses. -->
 
 ## Validation
 <!-- List tests, commands, results, or explain why testing is not applicable. -->
