@@ -79,6 +79,10 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 [Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. Maintainer review remains pending. No authorization or live SDK execution claimed.
 
+## Combined offline boundary review
+
+[PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) records 42 passing tests at head `718d9c0` ([regression job](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49691799101/job/153067109168)). The integration branch also incorporates the parser boundary tests from [PR #19](https://github.com/shai-ar/ai-engineering-research-lab/pull/19); fresh combined CI is required. Run `python -m unittest discover -s tests -p 'test_output_normalization*.py' -v` and `python -m unittest discover -s tests -p test_authorization_normalization_composition.py -v`. Composition is exercised through a test helper, not coordinator or vendor SDK wiring. Maintainer review and deployment remain outstanding.
+
 ## Rights and responsible contributions
 
 [Rights notice](NOTICE.md) · [Security policy](SECURITY.md) · [Contribution policy](CONTRIBUTING.md). Existing licenses and GitHub viewing and forking rights remain unaffected.
