@@ -14,6 +14,12 @@ def invoke_lookup(grant, tenant, agent, tool, registry, arguments):
     """
     return normalize_output(invoke(grant, tenant, agent, tool, registry, arguments))
 
+async def invoke_lookup_async(grant, tenant, agent, tool, registry, arguments):
+    """Await one authorized lookup; propagate cancellation and timeout without retry."""
+    raw = await invoke(grant, tenant, agent, tool, registry, arguments)
+    return normalize_output(raw)
+
+
 @dataclass(frozen=True)
 class Evidence:
     tests_passed: bool
