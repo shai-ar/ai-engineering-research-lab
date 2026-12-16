@@ -1,0 +1,38 @@
+import tempfile
+import unittest
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from ai_lab.operation_journal import OperationJournal, OperationConflict
+
+
+class JournalTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "journal.db"
+        self.journal = OperationJournal(self.path)
+
+    def test_pending_survives_restart_without_reclaim(self):
+        self.assertEqual(self.journal.claim("a", "op", {"step": 1}), ("claimed", None))
+        self.assertEqual(OperationJournal(self.path).claim("a", "op", {"step": 1}), ("pending", None))
+
+    def test_completed_replays_result(self):
+        self.journal.claim("a", "op", {})
+        self.journal.complete("a", "op", {"ok": True})
+        self.assertEqual(OperationJournal(self.path).claim("a", "op", {}), ("completed", {"ok": True}))
+        with self.assertRaises(OperationConflict):
+            self.journal.complete("a", "op", {})
+
+    def test_request_conflict_and_tenant_isolation(self):
+        self.journal.claim("a", "op", {"step": 1})
+        with self.assertRaises(OperationConflict):
+            self.journal.claim("a", "op", {"step": 2})
+        with self.assertRaises(OperationConflict):
+            self.journal.complete("b", "op", {})
+        self.assertEqual(self.journal.claim("b", "op", {}), ("claimed", None))
+
+    def test_concurrent_claims(self):
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            states = list(pool.map(lambda _: self.journal.claim("a", "op", {})[0], range(8)))
+        self.assertEqual(states.count("claimed"), 1)
+        self.assertEqual(states.count("pending"), 7)
