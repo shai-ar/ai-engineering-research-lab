@@ -2,6 +2,7 @@
 import asyncio
 from dataclasses import dataclass
 from .handoff_policy import authorize, HandoffDenied
+from .output_normalization import normalize_output
 
 
 @dataclass(frozen=True)
@@ -11,7 +12,7 @@ class Outcome:
 
 
 class HandoffExecutor:
-    def __init__(self, policies, handlers, *, concurrency=2, budget=8, depth=2):
+    def __init__(self, policies, handlers, *, concurrency=2, budget=8, depth=2, result_normalizers=None):
         if concurrency < 1 or budget < 1 or depth < 1:
             raise ValueError("invalid limits")
         self.policies = dict(policies)
@@ -20,6 +21,7 @@ class HandoffExecutor:
         self.remaining = budget
         self.depth = depth
         self.active = 0
+        self.result_normalizers = dict(result_normalizers or {})
 
     async def dispatch(self, parent, request, payload, *, timeout=1.0):
         if not 0 < timeout < float("inf"):
@@ -37,7 +39,8 @@ class HandoffExecutor:
         try:
             # Cooperative handlers must propagate cancellation.
             result = await asyncio.wait_for(handler(child, payload), timeout)
-            return Outcome("completed", result)
+            normalizer = self.result_normalizers.get(request.destination, normalize_output)
+            return Outcome("completed", normalizer(result))
         except asyncio.TimeoutError:
             return Outcome("timeout")
         except asyncio.CancelledError:
