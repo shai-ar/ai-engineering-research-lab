@@ -67,3 +67,23 @@ class ExecutionTests(unittest.IsolatedAsyncioTestCase):
             outcome = await executor.dispatch(parent, request, raw)
             self.assertEqual((outcome.status, outcome.value), ("failed", None))
             self.assertEqual(executor.active, 0)
+
+    async def test_late_result_after_suppressed_timeout(self):
+        normalized = []
+        async def handler(ctx, payload):
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                return 42
+        def normalize(value):
+            normalized.append(value)
+            return value
+        executor = HandoffExecutor({"child": frozenset({"read"})},
+                                   {"child": handler},
+                                   result_normalizers={"child": normalize})
+        parent = Context("a", frozenset({"read"}), ("root",), "trace")
+        request = Request("a", "child", frozenset({"read"}))
+        outcome = await executor.dispatch(parent, request, None, timeout=.01)
+        self.assertEqual((outcome.status, outcome.value), ("timeout", None))
+        self.assertEqual(normalized, [])
+        self.assertEqual(executor.active, 0)
