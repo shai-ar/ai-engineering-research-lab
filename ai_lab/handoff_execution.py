@@ -72,7 +72,13 @@ class HandoffExecutor:
                     raise asyncio.TimeoutError
                 return result
 
+            caller = asyncio.current_task()
+            cancellation_baseline = caller.cancelling()
             result = await asyncio.wait_for(invoke(), timeout)
+            # A handler may suppress cancellation inside wait_for. Never accept
+            # its result when the dispatch task received a new cancellation.
+            if caller.cancelling() > cancellation_baseline:
+                raise asyncio.CancelledError
             normalizer = self.result_normalizers.get(request.destination, normalize_output)
             value = normalizer(result)
             status = "completed"
