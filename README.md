@@ -86,3 +86,7 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 ## Durable approval experiment
 
 [Context-bound single-use approval](docs/context-approval.md) — synthetic release queue with atomic approval consumption; run `python -m ai_lab.context_approval`. No actual deployment or live model.
+
+## Scoped handoff execution (draft review)
+
+[PR #25](https://github.com/shai-ar/ai-engineering-research-lab/pull/25) adds tenant-bound authorization, bounded asynchronous execution and a result acceptance boundary. The default synthetic lookup normalizer rejects malformed results and strips token and email fields. Destination-specific normalizers are trusted application configuration and must enforce their own schemas and redaction. Run `python -m unittest discover -s tests -p 'test_handoff*.py' -v`. Latest changes require fresh CI; coordinator integration, durable budgets and authorized human override remain outstanding. No deployment claim.
