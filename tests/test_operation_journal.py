@@ -36,3 +36,19 @@ class JournalTests(unittest.TestCase):
             states = list(pool.map(lambda _: self.journal.claim("a", "op", {})[0], range(8)))
         self.assertEqual(states.count("claimed"), 1)
         self.assertEqual(states.count("pending"), 7)
+
+    def test_invalid_result_preserves_pending(self):
+        self.journal.claim("a", "op", {})
+        with self.assertRaises(ValueError):
+            self.journal.complete("a", "op", {"invalid": float("nan")})
+        reopened = OperationJournal(self.path)
+        self.assertEqual(reopened.claim("a", "op", {}), ("pending", None))
+        reopened.complete("a", "op", {"reconciled": True})
+        self.assertEqual(reopened.claim("a", "op", {}),
+                         ("completed", {"reconciled": True}))
+
+    def test_request_key_order_does_not_change_identity(self):
+        self.assertEqual(self.journal.claim("a", "op", {"a": 1, "b": 2}),
+                         ("claimed", None))
+        self.assertEqual(self.journal.claim("a", "op", {"b": 2, "a": 1}),
+                         ("pending", None))
