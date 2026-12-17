@@ -1,0 +1,56 @@
+import asyncio
+import unittest
+from ai_lab.handoff_policy import Context, Request, HandoffDenied
+from ai_lab.handoff_execution import HandoffExecutor
+
+
+class ExecutionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_denial_and_budget(self):
+        calls = []
+        async def handler(ctx, payload):
+            calls.append(ctx.tenant)
+            return payload
+        executor = HandoffExecutor({"child": frozenset({"read"})},
+                                   {"child": handler}, budget=1)
+        parent = Context("a", frozenset({"read"}), ("root",), "trace")
+        with self.assertRaises(HandoffDenied):
+            await executor.dispatch(parent, Request("b", "child", frozenset({"read"})), {})
+        self.assertEqual(calls, [])
+        request = Request("a", "child", frozenset({"read"}))
+        self.assertEqual((await executor.dispatch(parent, request, 7)).value, 7)
+        with self.assertRaises(HandoffDenied):
+            await executor.dispatch(parent, request, {})
+        self.assertEqual(calls, ["a"])
+
+    async def test_cancellation_and_concurrency(self):
+        started = asyncio.Event()
+        async def handler(ctx, payload):
+            started.set()
+            await asyncio.Event().wait()
+        executor = HandoffExecutor({"child": frozenset({"read"})},
+                                   {"child": handler}, concurrency=1)
+        parent = Context("a", frozenset({"read"}), ("root",), "trace")
+        request = Request("a", "child", frozenset({"read"}))
+        task = asyncio.create_task(executor.dispatch(parent, request, None))
+        await started.wait()
+        with self.assertRaises(HandoffDenied):
+            await executor.dispatch(parent, request, None)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertEqual(executor.active, 0)
+        self.assertEqual((await executor.dispatch(parent, request, None, timeout=.01)).status, "timeout")
+        self.assertEqual(executor.active, 0)
+
+    async def test_failure_isolation(self):
+        async def handler(ctx, payload):
+            if payload:
+                raise RuntimeError("sensitive details")
+            return 42
+        executor = HandoffExecutor({"child": frozenset({"read"})}, {"child": handler})
+        parent = Context("a", frozenset({"read"}), ("root",), "trace")
+        request = Request("a", "child", frozenset({"read"}))
+        failed, good = await asyncio.gather(executor.dispatch(parent, request, True),
+                                              executor.dispatch(parent, request, False))
+        self.assertEqual((failed.status, failed.value), ("failed", None))
+        self.assertEqual(good.value, 42)
