@@ -11,7 +11,7 @@ class ExecutionTests(unittest.IsolatedAsyncioTestCase):
             calls.append(ctx.tenant)
             return payload
         executor = HandoffExecutor({"child": frozenset({"read"})},
-                                   {"child": handler}, budget=1)
+                                   {"child": handler}, budget=1, result_normalizers={"child": int})
         parent = Context("a", frozenset({"read"}), ("root",), "trace")
         with self.assertRaises(HandoffDenied):
             await executor.dispatch(parent, Request("b", "child", frozenset({"read"})), {})
@@ -47,10 +47,23 @@ class ExecutionTests(unittest.IsolatedAsyncioTestCase):
             if payload:
                 raise RuntimeError("sensitive details")
             return 42
-        executor = HandoffExecutor({"child": frozenset({"read"})}, {"child": handler})
+        executor = HandoffExecutor({"child": frozenset({"read"})}, {"child": handler}, result_normalizers={"child": int})
         parent = Context("a", frozenset({"read"}), ("root",), "trace")
         request = Request("a", "child", frozenset({"read"}))
         failed, good = await asyncio.gather(executor.dispatch(parent, request, True),
                                               executor.dispatch(parent, request, False))
         self.assertEqual((failed.status, failed.value), ("failed", None))
         self.assertEqual(good.value, 42)
+
+    async def test_default_result_boundary(self):
+        async def handler(ctx, payload):
+            return payload
+        executor = HandoffExecutor({"child": frozenset({"read"})}, {"child": handler})
+        parent = Context("a", frozenset({"read"}), ("root",), "trace")
+        request = Request("a", "child", frozenset({"read"}))
+        good = await executor.dispatch(parent, request, '{"status":"ok","count":1,"token":"synthetic","email":"example.invalid"}')
+        self.assertEqual(good.value, {"status": "ok", "count": 1})
+        for raw in ('not json', '{"status":"ok","count":true}', '{"status":"ok","count":1,"extra":"untrusted"}'):
+            outcome = await executor.dispatch(parent, request, raw)
+            self.assertEqual((outcome.status, outcome.value), ("failed", None))
+            self.assertEqual(executor.active, 0)
