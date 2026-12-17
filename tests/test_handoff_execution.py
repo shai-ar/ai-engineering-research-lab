@@ -87,3 +87,19 @@ class ExecutionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((outcome.status, outcome.value), ("timeout", None))
         self.assertEqual(normalized, [])
         self.assertEqual(executor.active, 0)
+
+    async def test_payload_free_audit(self):
+        async def handler(ctx, payload):
+            if payload == "fail":
+                raise RuntimeError("synthetic private detail")
+            return payload
+        executor = HandoffExecutor({"child": frozenset({"read"})}, {"child": handler},
+                                   result_normalizers={"child": str})
+        parent = Context("a", frozenset({"read"}), ("root",), "trace")
+        request = Request("a", "child", frozenset({"read"}))
+        with self.assertRaises(HandoffDenied):
+            await executor.dispatch(parent, Request("b", "child", request.capabilities), "private")
+        await executor.dispatch(parent, request, "private")
+        await executor.dispatch(parent, request, "fail")
+        self.assertEqual(executor.audit, ("denied", "admitted", "completed", "admitted", "failed"))
+        self.assertEqual(executor.active, 0)
