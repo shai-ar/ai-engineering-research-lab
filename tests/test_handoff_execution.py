@@ -103,3 +103,22 @@ class ExecutionTests(unittest.IsolatedAsyncioTestCase):
         await executor.dispatch(parent, request, "fail")
         self.assertEqual(executor.audit, ("denied", "admitted", "completed", "admitted", "failed"))
         self.assertEqual(executor.active, 0)
+
+    async def test_bounded_audit_retention(self):
+        async def handler(ctx, payload):
+            return 1
+        executor = HandoffExecutor({"child": frozenset({"read"})}, {"child": handler},
+                                   audit_capacity=2, result_normalizers={"child": int})
+        parent = Context("a", frozenset({"read"}), ("root",), "trace")
+        request = Request("a", "child", frozenset({"read"}))
+        for _ in range(3):
+            with self.assertRaises(HandoffDenied):
+                await executor.dispatch(parent, Request("b", "child", request.capabilities), None)
+        self.assertEqual(executor.audit, ("denied", "denied"))
+        self.assertEqual(executor.audit_dropped, 1)
+        await executor.dispatch(parent, request, None)
+        self.assertEqual(executor.audit, ("admitted", "completed"))
+        self.assertEqual(executor.audit_dropped, 3)
+        for capacity in (0, -1, True, 1.5):
+            with self.assertRaises(ValueError):
+                HandoffExecutor({}, {}, audit_capacity=capacity)
