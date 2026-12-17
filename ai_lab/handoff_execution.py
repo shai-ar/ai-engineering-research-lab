@@ -38,7 +38,14 @@ class HandoffExecutor:
         self.active += 1
         try:
             # Cooperative handlers must propagate cancellation.
-            result = await asyncio.wait_for(handler(child, payload), timeout)
+            async def invoke():
+                deadline = asyncio.get_running_loop().time() + timeout
+                result = await handler(child, payload)
+                if asyncio.get_running_loop().time() >= deadline:
+                    raise asyncio.TimeoutError
+                return result
+
+            result = await asyncio.wait_for(invoke(), timeout)
             normalizer = self.result_normalizers.get(request.destination, normalize_output)
             return Outcome("completed", normalizer(result))
         except asyncio.TimeoutError:
