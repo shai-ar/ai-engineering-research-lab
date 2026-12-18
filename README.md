@@ -81,7 +81,7 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 ## Combined offline boundary review
 
-[PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) composes the merged authorization and normalization contracts through `ai_lab.coordinator.invoke_lookup` and `invoke_lookup_async`. The async boundary awaits one authorized handler and propagates cancellation without retry. Regression coverage includes denial before registry access, malformed output, redaction, parser limits and task cleanup.
+[PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) composes the merged authorization and normalization contracts through `ai_lab.coordinator.invoke_lookup` and `invoke_lookup_async`. The async boundary awaits one authorized handler and propagates cancellation without retry. The proposed follow-up rejects late results when a handler suppresses cancellation but leaves the task cancellation request pending. This does not cover explicit uncancel(), external side-effect rollback or durable cancellation. Regression coverage includes denial before registry access, malformed output, redaction, parser limits and task cleanup.
 
 Run `python -m unittest discover -s tests -v` after installing `requirements-ai.txt`; target asynchronous coverage with `python -m unittest discover -s tests -p test_async_lookup.py -v`.
 
