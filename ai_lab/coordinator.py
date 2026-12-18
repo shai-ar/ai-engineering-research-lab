@@ -3,14 +3,21 @@ from dataclasses import dataclass, asdict
 import json
 import asyncio
 import logging
+from threading import BoundedSemaphore
 
-from ai_lab.precall_authorization import invoke
+from ai_lab.precall_authorization import authorize, invoke
 from ai_lab.output_normalization import normalize_output
 
 
 _CLEANUP_GRACE_SECONDS = 0.1
+# Process-local admission covers running handlers and unfinished cleanup.
+_lookup_slots = BoundedSemaphore(32)
 _pending_cleanup = set()
 _logger = logging.getLogger(__name__)
+
+
+class LookupBusy(RuntimeError):
+    """The process-local asynchronous lookup capacity is exhausted."""
 
 
 def _observe_cleanup(task):
@@ -28,12 +35,26 @@ def invoke_lookup(grant, tenant, agent, tool, registry, arguments):
     return normalize_output(invoke(grant, tenant, agent, tool, registry, arguments))
 
 async def invoke_lookup_async(grant, tenant, agent, tool, registry, arguments):
-    """Await one authorized lookup; propagate cancellation and timeout without retry."""
+    """Await one authorized lookup; reject overload and never retry."""
+    # Denied callers must not observe saturation or reach the registry.
+    authorize(grant, tenant, agent, tool)
+    slots = _lookup_slots
+    if not slots.acquire(blocking=False):
+        raise LookupBusy("lookup capacity exhausted")
+
     async def execute():
         return await invoke(grant, tenant, agent, tool, registry, arguments)
 
     # Keep cancellation of the acceptance task independent of handler state.
-    child = asyncio.create_task(execute())
+    coroutine = execute()
+    try:
+        child = asyncio.create_task(coroutine)
+    except BaseException:
+        coroutine.close()
+        slots.release()
+        raise
+    # Release only when the handler task is terminal, not when its caller exits.
+    child.add_done_callback(lambda _: slots.release())
     try:
         await asyncio.wait({child})
     except asyncio.CancelledError:

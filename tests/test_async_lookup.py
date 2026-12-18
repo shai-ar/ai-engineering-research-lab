@@ -1,7 +1,8 @@
 import asyncio
 import unittest
+from threading import BoundedSemaphore
 from unittest.mock import Mock, patch
-from ai_lab.coordinator import invoke_lookup_async
+from ai_lab.coordinator import LookupBusy, invoke_lookup_async
 from ai_lab.precall_authorization import Grant, ToolDenied
 
 
@@ -172,3 +173,83 @@ class AsyncLookupTests(unittest.IsolatedAsyncioTestCase):
                                      return_exceptions=True)
             self.assertFalse(coordinator._pending_cleanup)
             normalize.assert_not_called()
+
+    async def test_capacity_covers_active_and_pending_cleanup(self):
+        from ai_lab import coordinator
+        started, release = asyncio.Event(), asyncio.Event()
+        calls = []
+
+        async def handler():
+            calls.append("slow")
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                await release.wait()
+                return '{"status":"ok","count":1}'
+
+        async def fast():
+            calls.append("fast")
+            return '{"status":"ok","count":2}'
+
+        grant = Grant("tenant-a", "reader", frozenset({"read"}))
+        registry = Mock()
+        async def lookup(handler):
+            return await invoke_lookup_async(
+                grant, "tenant-a", "reader", "read", {"read": handler}, {})
+
+        with patch.object(coordinator, "_lookup_slots", BoundedSemaphore(1)), \
+             patch.object(coordinator, "_CLEANUP_GRACE_SECONDS", 0):
+            task = asyncio.create_task(lookup(handler))
+            try:
+                await asyncio.wait_for(started.wait(), 2)
+                with self.assertRaisesRegex(ToolDenied, "^tool call denied$"):
+                    await invoke_lookup_async(
+                        grant, "tenant-b", "reader", "read", registry, {})
+                with self.assertRaisesRegex(LookupBusy, "^lookup capacity exhausted$"):
+                    await invoke_lookup_async(
+                        grant, "tenant-a", "reader", "read", registry, {})
+                self.assertEqual(registry.mock_calls, [])
+                with self.assertRaises(LookupBusy):
+                    await lookup(fast)
+                task.cancel()
+                done, _ = await asyncio.wait({task}, timeout=2)
+                self.assertIn(task, done)
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+                self.assertEqual(len(coordinator._pending_cleanup), 1)
+                with self.assertRaises(LookupBusy):
+                    await lookup(fast)
+                self.assertEqual(calls, ["slow"])
+            finally:
+                if not task.done():
+                    task.cancel()
+                release.set()
+                await asyncio.gather(task, *tuple(coordinator._pending_cleanup),
+                                     return_exceptions=True)
+            self.assertFalse(coordinator._pending_cleanup)
+            self.assertEqual(await lookup(fast), {"status": "ok", "count": 2})
+            self.assertEqual(calls, ["slow", "fast"])
+
+    async def test_capacity_released_after_handler_and_creation_failure(self):
+        from ai_lab import coordinator
+
+        async def failing():
+            raise RuntimeError("handler failed")
+
+        async def fast():
+            return '{"status":"ok","count":1}'
+
+        grant = Grant("tenant-a", "reader", frozenset({"read"}))
+        async def lookup(handler):
+            return await invoke_lookup_async(
+                grant, "tenant-a", "reader", "read", {"read": handler}, {})
+
+        with patch.object(coordinator, "_lookup_slots", BoundedSemaphore(1)):
+            with patch.object(coordinator.asyncio, "create_task",
+                              side_effect=RuntimeError("task creation failed")):
+                with self.assertRaisesRegex(RuntimeError, "^task creation failed$"):
+                    await lookup(fast)
+            with self.assertRaisesRegex(RuntimeError, "^handler failed$"):
+                await lookup(failing)
+            self.assertEqual(await lookup(fast), {"status": "ok", "count": 1})
