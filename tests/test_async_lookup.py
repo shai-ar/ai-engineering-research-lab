@@ -71,3 +71,29 @@ class AsyncLookupTests(unittest.IsolatedAsyncioTestCase):
                     await task
             self.assertEqual(calls, [1])
             normalize.assert_not_called()
+
+    async def test_cancel_cleared_by_handler_rejects_late_result(self):
+        started = asyncio.Event()
+        calls = []
+
+        async def handler():
+            calls.append(1)
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                asyncio.current_task().uncancel()
+                return '{"status":"ok","count":1}'
+
+        grant = Grant("tenant-a", "reader", frozenset({"read"}))
+        with patch("ai_lab.coordinator.normalize_output") as normalize:
+            task = asyncio.create_task(invoke_lookup_async(
+                grant, "tenant-a", "reader", "read", {"read": handler}, {}))
+            try:
+                await asyncio.wait_for(started.wait(), 2)
+            finally:
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+            self.assertEqual(calls, [1])
+            normalize.assert_not_called()
