@@ -2,6 +2,24 @@
 from dataclasses import dataclass, asdict
 import json
 
+from ai_lab.precall_authorization import invoke
+from ai_lab.output_normalization import normalize_output
+
+
+def invoke_lookup(grant, tenant, agent, tool, registry, arguments):
+    """Invoke an authorized synthetic lookup once and return validated output.
+
+    Identity and registry must come from trusted application context.
+    Handler failures propagate; this boundary does not retry or authorize deployment.
+    """
+    return normalize_output(invoke(grant, tenant, agent, tool, registry, arguments))
+
+async def invoke_lookup_async(grant, tenant, agent, tool, registry, arguments):
+    """Await one authorized lookup; propagate cancellation and timeout without retry."""
+    raw = await invoke(grant, tenant, agent, tool, registry, arguments)
+    return normalize_output(raw)
+
+
 @dataclass(frozen=True)
 class Evidence:
     tests_passed: bool
