@@ -97,3 +97,41 @@ class AsyncLookupTests(unittest.IsolatedAsyncioTestCase):
                     await task
             self.assertEqual(calls, [1])
             normalize.assert_not_called()
+
+    async def test_cleanup_deadline_rejects_late_failure(self):
+        from ai_lab import coordinator
+        started, release = asyncio.Event(), asyncio.Event()
+        calls = []
+
+        async def handler():
+            calls.append(1)
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                await release.wait()
+                raise RuntimeError("synthetic-sensitive-payload")
+
+        grant = Grant("tenant-a", "reader", frozenset({"read"}))
+        with patch.object(coordinator, "_CLEANUP_GRACE_SECONDS", 0), \
+             patch.object(coordinator, "normalize_output") as normalize, \
+             self.assertLogs(coordinator.__name__, level="WARNING") as logs:
+            task = asyncio.create_task(invoke_lookup_async(
+                grant, "tenant-a", "reader", "read", {"read": handler}, {}))
+            try:
+                await asyncio.wait_for(started.wait(), 2)
+                task.cancel()
+                done, _ = await asyncio.wait({task}, timeout=2)
+                self.assertIn(task, done)
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+                self.assertEqual(len(coordinator._pending_cleanup), 1)
+            finally:
+                release.set()
+                await asyncio.gather(task, *tuple(coordinator._pending_cleanup),
+                                     return_exceptions=True)
+            self.assertEqual(calls, [1])
+            self.assertFalse(coordinator._pending_cleanup)
+            normalize.assert_not_called()
+            self.assertEqual(logs.output, [
+                "WARNING:ai_lab.coordinator:lookup cleanup failed"])
