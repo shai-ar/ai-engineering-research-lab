@@ -17,12 +17,21 @@ def invoke_lookup(grant, tenant, agent, tool, registry, arguments):
 
 async def invoke_lookup_async(grant, tenant, agent, tool, registry, arguments):
     """Await one authorized lookup; propagate cancellation and timeout without retry."""
-    raw = await invoke(grant, tenant, agent, tool, registry, arguments)
-    # A cooperative handler may catch cancellation and return a late result.
-    task = asyncio.current_task()
-    if task is not None and task.cancelling():
-        raise asyncio.CancelledError
-    return normalize_output(raw)
+    async def execute():
+        return await invoke(grant, tenant, agent, tool, registry, arguments)
+
+    # Keep cancellation of the acceptance task independent of handler state.
+    child = asyncio.create_task(execute())
+    try:
+        await asyncio.wait({child})
+    except asyncio.CancelledError:
+        child.cancel()
+        try:
+            await child
+        except (asyncio.CancelledError, Exception):
+            pass
+        raise
+    return normalize_output(child.result())
 
 
 @dataclass(frozen=True)
