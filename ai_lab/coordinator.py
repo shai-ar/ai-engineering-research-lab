@@ -2,9 +2,21 @@
 from dataclasses import dataclass, asdict
 import json
 import asyncio
+import logging
 
 from ai_lab.precall_authorization import invoke
 from ai_lab.output_normalization import normalize_output
+
+
+_CLEANUP_GRACE_SECONDS = 0.1
+_pending_cleanup = set()
+_logger = logging.getLogger(__name__)
+
+
+def _observe_cleanup(task):
+    _pending_cleanup.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        _logger.warning("lookup cleanup failed")
 
 
 def invoke_lookup(grant, tenant, agent, tool, registry, arguments):
@@ -26,10 +38,9 @@ async def invoke_lookup_async(grant, tenant, agent, tool, registry, arguments):
         await asyncio.wait({child})
     except asyncio.CancelledError:
         child.cancel()
-        try:
-            await child
-        except (asyncio.CancelledError, Exception):
-            pass
+        _pending_cleanup.add(child)
+        child.add_done_callback(_observe_cleanup)
+        await asyncio.wait({child}, timeout=_CLEANUP_GRACE_SECONDS)
         raise
     return normalize_output(child.result())
 
