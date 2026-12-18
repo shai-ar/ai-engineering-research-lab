@@ -135,3 +135,40 @@ class AsyncLookupTests(unittest.IsolatedAsyncioTestCase):
             normalize.assert_not_called()
             self.assertEqual(logs.output, [
                 "WARNING:ai_lab.coordinator:lookup cleanup failed"])
+
+
+    async def test_repeated_cancel_preserves_cleanup_supervision(self):
+        from ai_lab import coordinator
+        started, cleaning, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+        async def handler():
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cleaning.set()
+                await release.wait()
+                return '{"status":"ok","count":1}'
+
+        grant = Grant("tenant-a", "reader", frozenset({"read"}))
+        with patch.object(coordinator, "_CLEANUP_GRACE_SECONDS", 60), \
+             patch.object(coordinator, "normalize_output") as normalize:
+            task = asyncio.create_task(invoke_lookup_async(
+                grant, "tenant-a", "reader", "read", {"read": handler}, {}))
+            try:
+                await asyncio.wait_for(started.wait(), 2)
+                task.cancel()
+                await asyncio.wait_for(cleaning.wait(), 2)
+                self.assertFalse(task.done())
+                task.cancel()
+                done, _ = await asyncio.wait({task}, timeout=2)
+                self.assertIn(task, done)
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+                self.assertEqual(len(coordinator._pending_cleanup), 1)
+            finally:
+                release.set()
+                await asyncio.gather(task, *tuple(coordinator._pending_cleanup),
+                                     return_exceptions=True)
+            self.assertFalse(coordinator._pending_cleanup)
+            normalize.assert_not_called()
