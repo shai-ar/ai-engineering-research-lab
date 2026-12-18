@@ -1,6 +1,7 @@
 """Offline release assessment: deterministic coordinator and specialist adapters."""
 from dataclasses import dataclass, asdict
 import json
+import asyncio
 
 from ai_lab.precall_authorization import invoke
 from ai_lab.output_normalization import normalize_output
@@ -17,6 +18,10 @@ def invoke_lookup(grant, tenant, agent, tool, registry, arguments):
 async def invoke_lookup_async(grant, tenant, agent, tool, registry, arguments):
     """Await one authorized lookup; propagate cancellation and timeout without retry."""
     raw = await invoke(grant, tenant, agent, tool, registry, arguments)
+    # A cooperative handler may catch cancellation and return a late result.
+    task = asyncio.current_task()
+    if task is not None and task.cancelling():
+        raise asyncio.CancelledError
     return normalize_output(raw)
 
 
