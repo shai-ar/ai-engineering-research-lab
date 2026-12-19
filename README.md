@@ -97,3 +97,5 @@ python -m unittest discover -s tests -p test_operation_journal.py -v
 ```
 
 [Checkpoint revision regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49924723137/job/153872379159): 38 tests passed on 2026-12-16. Journal and documentation revisions require separate CI evidence. SQLite assumes trusted authenticated callers and local storage; no distributed durability, exactly-once external effects, automated reconciliation or deployment is claimed.
+
+The lost-response regression models a synthetic external effect followed by a timeout, reopening the journal without redispatch, tenant-scoped completion and explicit reconciliation before replay. This is a component test, not a coordinator integration or external exactly-once guarantee. See PR #24 for revision-specific CI.
