@@ -105,3 +105,21 @@ The lost-response regression models a synthetic external effect followed by a ti
 ### Authorized journal access
 
 `ai_lab.authorized_replay.claim_authorized` checks the current trusted grant before journal access, including completed replay. The fingerprint includes agent, tool, session and arguments. Run `python -m unittest discover -s tests -p test_authorized_replay.py -v`. Callers must authenticate session ownership, validate arguments and supply a fresh grant; atomic revocation, coordinator dispatch, result normalization and claimant fencing are not implemented by this adapter. Fresh CI and review required.
+
+
+### Durable completion identity binding (review increment)
+
+The authorized completion adapter checks the current tool grant and trusted
+session identity before an atomic SQLite update matches the original request
+fingerprint and pending state. Rejected completion does not create an operation.
+The low-level journal API remains trusted-only; runtime wiring, claimant fencing,
+atomic grant revocation and external-effect reconciliation remain open.
+
+Reproduce offline:
+
+```bash
+python -m unittest discover -s tests -p test_completion_trust_boundary.py -v
+```
+
+See [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28)
+and [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
