@@ -101,3 +101,7 @@ python -m unittest discover -s tests -p test_operation_journal.py -v
 The lost-response regression models a synthetic external effect followed by a timeout, reopening the journal without redispatch, tenant-scoped completion and explicit reconciliation before replay. This is a component test, not a coordinator integration or external exactly-once guarantee. See PR #24 for revision-specific CI.
 
 [Lost-response revision CI](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50442322290) — all three workflows succeeded for `1b2260961eb6f299a10b1d75d96aba71f2315ed2` on 2026-12-19. This evidence applies to that revision; subsequent documentation changes require fresh checks. Authorization before cached-result replay remains an integration gate.
+
+### Authorized journal access
+
+`ai_lab.authorized_replay.claim_authorized` checks the current trusted grant before journal access, including completed replay. The fingerprint includes agent, tool, session and arguments. Run `python -m unittest discover -s tests -p test_authorized_replay.py -v`. Callers must authenticate session ownership, validate arguments and supply a fresh grant; atomic revocation, coordinator dispatch, result normalization and claimant fencing are not implemented by this adapter. Fresh CI and review required.
