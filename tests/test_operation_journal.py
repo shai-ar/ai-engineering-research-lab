@@ -52,3 +52,31 @@ class JournalTests(unittest.TestCase):
                          ("claimed", None))
         self.assertEqual(self.journal.claim("a", "op", {"b": 2, "a": 1}),
                          ("pending", None))
+
+    def test_lost_response_requires_reconciliation_before_replay(self):
+        request = {"session": "s1", "tool": "reconcile", "amount": 42}
+        effects = {}
+
+        def dispatch():
+            effects["op"] = effects.get("op", 0) + 1
+            raise TimeoutError("response lost after effect")
+
+        def attempt(journal):
+            state, result = journal.claim("a", "op", request)
+            if state == "claimed":
+                dispatch()
+            return state, result
+
+        with self.assertRaises(TimeoutError):
+            attempt(self.journal)
+        reopened = OperationJournal(self.path)
+        self.assertEqual(attempt(reopened), ("pending", None))
+        self.assertEqual(effects["op"], 1)
+        with self.assertRaises(OperationConflict):
+            reopened.complete("b", "op", {"confirmed": True})
+        # Trusted reconciliation observes the synthetic external effect.
+        self.assertEqual(effects["op"], 1)
+        reopened.complete("a", "op", {"confirmed": True})
+        self.assertEqual(attempt(OperationJournal(self.path)),
+                         ("completed", {"confirmed": True}))
+        self.assertEqual(effects["op"], 1)
