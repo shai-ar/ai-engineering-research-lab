@@ -75,9 +75,9 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 [Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. [PR #12](https://github.com/shai-ar/ai-engineering-research-lab/pull/12) merged on 2026-12-13. Combined offline regression evidence is recorded in [PR #11](https://github.com/shai-ar/ai-engineering-research-lab/pull/11). Vendor-specific SDK integration and live execution remain unverified. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
 
-## Offline output normalization (review candidate)
+## Offline output normalization (merged reference)
 
-[Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. Maintainer review remains pending. No authorization or live SDK execution claimed.
+[Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. PR #11 is merged; combined coordinator integration is tracked separately in [PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20). Live SDK execution remains unverified.
 
 ## Rights and responsible contributions
 
@@ -86,3 +86,22 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 ## Durable approval experiment
 
 [Context-bound single-use approval](docs/context-approval.md) — synthetic release queue with atomic approval consumption; run `python -m ai_lab.context_approval`. No actual deployment or live model.
+
+## Durable session and operation recovery (review candidate)
+
+[Issue #7](https://github.com/shai-ar/ai-engineering-research-lab/issues/7) · [PR #24](https://github.com/shai-ar/ai-engineering-research-lab/pull/24). Local SQLite checkpoints use tenant-scoped identifiers, atomic version checks and independent fork copies. The operation journal atomically claims request identities and replays completed results; pending operations require reconciliation rather than blind retry.
+
+```sh
+python -m unittest discover -s tests -p test_session_checkpoints.py -v
+python -m unittest discover -s tests -p test_operation_journal.py -v
+```
+
+[Checkpoint revision regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49924723137/job/153872379159): 38 tests passed on 2026-12-16. Journal and documentation revisions require separate CI evidence. SQLite assumes trusted authenticated callers and local storage; no distributed durability, exactly-once external effects, automated reconciliation or deployment is claimed.
+
+The lost-response regression models a synthetic external effect followed by a timeout, reopening the journal without redispatch, tenant-scoped completion and explicit reconciliation before replay. This is a component test, not a coordinator integration or external exactly-once guarantee. See PR #24 for revision-specific CI.
+
+[Lost-response revision CI](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50442322290) — all three workflows succeeded for `1b2260961eb6f299a10b1d75d96aba71f2315ed2` on 2026-12-19. This evidence applies to that revision; subsequent documentation changes require fresh checks. Authorization before cached-result replay remains an integration gate.
+
+### Authorized journal access
+
+`ai_lab.authorized_replay.claim_authorized` checks the current trusted grant before journal access, including completed replay. The fingerprint includes agent, tool, session and arguments. Run `python -m unittest discover -s tests -p test_authorized_replay.py -v`. Callers must authenticate session ownership, validate arguments and supply a fresh grant; atomic revocation, coordinator dispatch, result normalization and claimant fencing are not implemented by this adapter. Fresh CI and review required.
