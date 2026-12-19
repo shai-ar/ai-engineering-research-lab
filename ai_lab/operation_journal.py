@@ -41,3 +41,20 @@ class OperationJournal:
                                 (json.dumps(result, allow_nan=False), tenant, operation))
             if cursor.rowcount != 1:
                 raise OperationConflict("operation unavailable or already completed")
+
+
+    def complete_matching(self, tenant, operation, request, result):
+        """Complete an existing pending operation only for its exact identity.
+
+        Caller must authenticate the session and confirm external success.
+        This is identity binding, not a lease or claimant fencing mechanism.
+        """
+        fingerprint = hashlib.sha256(json.dumps(request, sort_keys=True,
+            separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            cursor = db.execute(
+                "UPDATE operations SET state='completed', result=? "
+                "WHERE tenant=? AND operation=? AND fingerprint=? AND state='pending'",
+                (json.dumps(result, allow_nan=False), tenant, operation, fingerprint))
+            if cursor.rowcount != 1:
+                raise OperationConflict("operation unavailable or identity conflict")
