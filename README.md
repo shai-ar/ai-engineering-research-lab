@@ -140,10 +140,24 @@ Revision [`3a200f29`](https://github.com/shai-ar/ai-engineering-research-lab/com
 
 ### Durable synthetic lookup coordinator (draft)
 
-`ai_lab.durable_lookup.lookup` composes authenticated claims, the existing pre-call authorization and output normalization contracts, and identity-bound completion. Only a newly claimed operation dispatches; pending operations require explicit reconciliation and completed operations replay the redacted result. The synthetic lookup accepts an empty argument object only. The caller supplies trusted identity, grant and registry; this is not SDK integration, atomic revocation, claimant fencing or distributed exactly-once execution.
+`ai_lab.durable_lookup.lookup` composes authenticated claims, the existing pre-call authorization and output normalization contracts, and identity-bound completion. Only a newly claimed operation dispatches; pending operations require explicit reconciliation and completed operations replay the redacted result. The synthetic lookup accepts an empty argument object only. The caller supplies trusted identity, grant and registry. The original implementation revision [f289e45](https://github.com/shai-ar/ai-engineering-research-lab/commit/f289e45dfa0aedd03c39a1388b548f619bf22212) passed [specification regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50606682295), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50606682376) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50606682332). The claimant-fenced revision below requires fresh CI.
 
 ```sh
 python -m unittest discover -s tests -p test_durable_lookup.py -v
 ```
 
 [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28) tracks this draft and revision-specific CI. [PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) remains the separate synchronous/asynchronous boundary review. Fresh CI and maintainer review required.
+
+### Claimant fencing and explicit operator recovery (draft)
+
+[Decision record, threat boundary and validation](docs/claimant-fencing.md) · [Runnable synthetic revenue-assurance scenario](ai_lab/durable_recovery_demo.py) · [Fencing regressions](tests/test_claimant_fencing.py). New operations carry an internal claimant epoch; recovery can atomically fence the old claimant and store a confirmed, normalized result. Ordinary replay never transfers ownership or redispatches a pending call. Legacy and fenced records cannot be claimed or completed through each other's APIs. Recovery requires a separate trusted operator permission and independently confirmed output; this is not a human identity provider, live SDK integration or distributed exactly-once execution.
+
+Reproduce without model credentials or network calls:
+
+```sh
+python -m ai_lab.durable_recovery_demo
+python -m unittest discover -s tests -p test_claimant_fencing.py -v
+python -m unittest discover -s tests -p test_durable_recovery_demo.py -v
+```
+
+The synthetic scenario loses the upstream response, reopens SQLite, rejects another tenant, reconciles as an authorized operator and replays the redacted result. It observed one upstream invocation and a result count of two. Local validation and limitations are documented in the decision record; fresh current-head CI and maintainer review are required. No payment, production action or live model is involved.
