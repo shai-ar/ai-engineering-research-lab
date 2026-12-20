@@ -75,9 +75,17 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 [Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. [PR #12](https://github.com/shai-ar/ai-engineering-research-lab/pull/12) merged on 2026-12-13. Combined offline regression evidence is recorded in [PR #11](https://github.com/shai-ar/ai-engineering-research-lab/pull/11). Vendor-specific SDK integration and live execution remain unverified. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
 
-## Offline output normalization (review candidate)
+## Offline output normalization (merged reference)
 
-[Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. Maintainer review remains pending. No authorization or live SDK execution claimed.
+[Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. PR #11 merged on 2026-12-16. Run `python -m unittest discover -s tests -p test_output_normalization.py -v` for isolated normalization coverage. This contract does not authorize calls; see [PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) for integration with pre-call authorization. Live SDK execution remains unverified.
+
+## Combined offline boundary review
+
+[PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) composes the merged authorization and normalization contracts through `ai_lab.coordinator.invoke_lookup` and `invoke_lookup_async`. The async boundary awaits one authorized handler and propagates cancellation without retry. Regression coverage includes denial before registry access, malformed output, redaction, parser limits and task cleanup.
+
+Run `python -m unittest discover -s tests -v` after installing `requirements-ai.txt`; target asynchronous coverage with `python -m unittest discover -s tests -p test_async_lookup.py -v`.
+
+Historical synchronous revision `8346e9479f9bd2c21033d72313677514b6f68d3a`: [46 tests passed](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49830346575/job/153536325991). See PR #20 for revision-specific CI and review status. Vendor SDK integration, durable retries and recovery remain separate outstanding work; no deployment claimed.
 
 ## Rights and responsible contributions
 
