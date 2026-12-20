@@ -94,3 +94,13 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 The draft executor records fixed lifecycle statuses in an in-memory snapshot, excluding payloads and exception details. This is diagnostic evidence, not a durable or tenant-authorized audit trail; operation correlation and access controls remain required.
 
 The diagnostic snapshot retains the newest 256 events by default (configurable positive integer `audit_capacity`); `audit_dropped` counts evicted events. This bounds retained event count, not durable audit storage. Tenant-authorized access and operation correlation remain outstanding.
+
+### Scoped operator cancellation and correlated diagnostics (draft)
+
+[Control and audit decision record](docs/handoff-operator-control.md) · [Regression tests](tests/test_handoff_operator_control.py). A trusted coordinator may supply a single-use operation ID at admission. A tenant-authorized operator can request cancellation; an independent executor flag rejects late results before normalization even if the child suppresses or clears its cancellation. Identical operation IDs in another tenant remain isolated, and diagnostic reads require a separate permission. The legacy global diagnostic view remains trusted-only. The bounded in-memory snapshot is not a durable per-tenant audit trail; external effects are not rolled back. Run:
+
+```sh
+python -m unittest discover -s tests -p 'test_handoff*.py' -v
+```
+
+See [PR #25](https://github.com/shai-ar/ai-engineering-research-lab/pull/25) for exact CI evidence. Durable budgets and audit, bounded cancellation cleanup integration with PR #26, authenticated operator context, and maintainer review remain open.
