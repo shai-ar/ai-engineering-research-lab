@@ -104,7 +104,7 @@ The lost-response regression models a synthetic external effect followed by a ti
 
 ### Authorized journal access
 
-`ai_lab.authorized_replay.claim_authorized` checks the current trusted grant before journal access, including completed replay. The fingerprint includes agent, tool, session and arguments. Run `python -m unittest discover -s tests -p test_authorized_replay.py -v`. Callers must authenticate session ownership, validate arguments and supply a fresh grant; atomic revocation, coordinator dispatch, result normalization and claimant fencing are not implemented by this adapter. Fresh CI and review required.
+`ai_lab.authorized_replay.claim_authorized` checks the current trusted grant before journal access, including completed replay. The fingerprint includes agent, tool, session and arguments. Run `python -m unittest discover -s tests -p test_authorized_replay.py -v`. The legacy claim entry point is trusted-only. Use `claim_authenticated` with a trusted application session identity before journal access; callers must validate arguments and supply a fresh grant; atomic revocation, coordinator dispatch, result normalization and claimant fencing are not implemented by this adapter. Fresh CI and review required.
 
 
 ### Durable completion identity binding (review increment)
@@ -123,3 +123,7 @@ python -m unittest discover -s tests -p test_completion_trust_boundary.py -v
 
 See [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28)
 and [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
+
+### Authenticated claim and replay (review increment)
+
+`claim_authenticated` rejects missing, malformed or mismatched session identity before journal access, including cached replay. The existing claim API remains trusted-only for compatibility. Reproduce with `python -m unittest discover -s tests -p test_authenticated_claim.py -v`. The test uses a local SQLite journal and a spy; coordinator dispatch wiring and trusted identity sourcing remain outstanding. No live SDK or deployment claim.
