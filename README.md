@@ -127,3 +127,13 @@ and [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
 ### Authenticated claim and replay (review increment)
 
 `claim_authenticated` rejects missing, malformed or mismatched session identity before journal access, including cached replay. The existing claim API remains trusted-only for compatibility. Reproduce with `python -m unittest discover -s tests -p test_authenticated_claim.py -v`. The test uses a local SQLite journal and a spy; coordinator dispatch wiring and trusted identity sourcing remain outstanding. No live SDK or deployment claim.
+
+### Tenant isolation and failed completion recovery (review increment)
+
+The local SQLite regression covers identical session and operation identifiers across tenants, denied cross-tenant journal access, replay after reopening, and preservation of pending state after a non-finite result is rejected. Duplicate completion must preserve the original result.
+
+```sh
+python -m unittest discover -s tests -p test_tenant_recovery_boundary.py -v
+```
+
+Revision [`3a200f29`](https://github.com/shai-ar/ai-engineering-research-lab/commit/3a200f29eaa3c3e68dd67bfe694077ea04117e91) passed [specification regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50585251432), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50585251463) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50585251467) on 2026-12-20. These are revision-specific workflow results, not evidence of distributed durability or coordinator integration. See [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28) for remaining gates and fresh checks.
