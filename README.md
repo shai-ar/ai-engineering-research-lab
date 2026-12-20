@@ -137,3 +137,13 @@ python -m unittest discover -s tests -p test_tenant_recovery_boundary.py -v
 ```
 
 Revision [`3a200f29`](https://github.com/shai-ar/ai-engineering-research-lab/commit/3a200f29eaa3c3e68dd67bfe694077ea04117e91) passed [specification regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50585251432), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50585251463) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50585251467) on 2026-12-20. These are revision-specific workflow results, not evidence of distributed durability or coordinator integration. See [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28) for remaining gates and fresh checks.
+
+### Durable synthetic lookup coordinator (draft)
+
+`ai_lab.durable_lookup.lookup` composes authenticated claims, the existing pre-call authorization and output normalization contracts, and identity-bound completion. Only a newly claimed operation dispatches; pending operations require explicit reconciliation and completed operations replay the redacted result. The synthetic lookup accepts an empty argument object only. The caller supplies trusted identity, grant and registry; this is not SDK integration, atomic revocation, claimant fencing or distributed exactly-once execution.
+
+```sh
+python -m unittest discover -s tests -p test_durable_lookup.py -v
+```
+
+[PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28) tracks this draft and revision-specific CI. [PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) remains the separate synchronous/asynchronous boundary review. Fresh CI and maintainer review required.
