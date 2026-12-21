@@ -75,9 +75,17 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 [Decision and limitations](docs/precall-authorization.md) · [Implementation](ai_lab/precall_authorization.py) · [Tests](tests/test_precall_authorization.py). Run `python -m unittest discover -s tests -p test_precall_authorization.py -v`. [PR #12](https://github.com/shai-ar/ai-engineering-research-lab/pull/12) merged on 2026-12-13. Combined offline regression evidence is recorded in [PR #11](https://github.com/shai-ar/ai-engineering-research-lab/pull/11). Vendor-specific SDK integration and live execution remain unverified. Tracks [issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6).
 
-## Offline output normalization (review candidate)
+## Offline output normalization (merged reference)
 
-[Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. Maintainer review remains pending. No authorization or live SDK execution claimed.
+[Issue #6](https://github.com/shai-ar/ai-engineering-research-lab/issues/6) · [Contract, limitations and reproduction](docs/output-normalization.md). Independent synthetic post-call validation; five isolated tests passed. Integrated revision [`ae202c4`](https://github.com/shai-ar/ai-engineering-research-lab/commit/ae202c4486fe32a73a7d6d34fd7ec3f9272b940c) passed [combined regression (34 tests)](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930034), [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930222) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49131930213) on 2026-12-13. PR #11 merged on 2026-12-16. Run `python -m unittest discover -s tests -p test_output_normalization.py -v` for isolated normalization coverage. This contract does not authorize calls; see [PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) for integration with pre-call authorization. Live SDK execution remains unverified.
+
+## Combined offline boundary review
+
+[PR #20](https://github.com/shai-ar/ai-engineering-research-lab/pull/20) composes the merged authorization and normalization contracts through `ai_lab.coordinator.invoke_lookup` and `invoke_lookup_async`. The async boundary awaits one authorized handler and propagates cancellation without retry. Regression coverage includes denial before registry access, malformed output, redaction, parser limits and task cleanup.
+
+Run `python -m unittest discover -s tests -v` after installing `requirements-ai.txt`; target asynchronous coverage with `python -m unittest discover -s tests -p test_async_lookup.py -v`.
+
+Historical synchronous revision `8346e9479f9bd2c21033d72313677514b6f68d3a`: [46 tests passed](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49830346575/job/153536325991). See PR #20 for revision-specific CI and review status. Vendor SDK integration, durable retries and recovery remain separate outstanding work; no deployment claimed.
 
 ## Rights and responsible contributions
 
@@ -87,20 +95,10 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 [Context-bound single-use approval](docs/context-approval.md) — synthetic release queue with atomic approval consumption; run `python -m ai_lab.context_approval`. No actual deployment or live model.
 
-## Scoped handoff execution (draft review)
+## Tenant-scoped session persistence (research draft)
 
-[PR #25](https://github.com/shai-ar/ai-engineering-research-lab/pull/25) adds tenant-bound authorization, bounded asynchronous execution and a result acceptance boundary. The default synthetic lookup normalizer rejects malformed results and strips token and email fields. Destination-specific normalizers are trusted application configuration and must enforce their own schemas and redaction. Run `python -m unittest discover -s tests -p 'test_handoff*.py' -v`. Results returned after the monotonic handler deadline are rejected before normalization, including handlers that suppress timeout cancellation. This is not a hard execution deadline or external rollback. The cancellation correction at [9065d6d](https://github.com/shai-ar/ai-engineering-research-lab/commit/9065d6d58801b498e29ec03265b9969eb88c9e71) passed all three CI workflows, including [specification regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50170880540). Caller cancellation is checked before normalization; trusted handlers that explicitly clear cancellation state are outside this guarantee. Fresh CI is required for subsequent revisions; coordinator integration, durable budgets and authorized human override remain outstanding. No deployment claim.
+[Implementation](ai_lab/session_lineage.py) · [Regression tests](tests/test_session_lineage.py) · [Review #15](https://github.com/shai-ar/ai-engineering-research-lab/pull/15) · [Acceptance criteria #7](https://github.com/shai-ar/ai-engineering-research-lab/issues/7).
 
-The draft executor records fixed lifecycle statuses in an in-memory snapshot, excluding payloads and exception details. This is diagnostic evidence, not a durable or tenant-authorized audit trail; operation correlation and access controls remain required.
+Run `python -m unittest discover -s tests -p test_session_lineage.py -v`. The standard-library SQLite reference uses tenant-scoped identifiers, atomic optimistic checkpoints and independent fork snapshots. Storage contention raises `SessionBusy`; callers must bound retries and re-read state before retrying ambiguous outcomes. The configurable SQLite lock wait defaults to five seconds (0–60 seconds supported); this is not an end-to-end deadline. Stale versions raise `SessionConflict`. No automatic retry or external side-effect idempotency is provided.
 
-The diagnostic snapshot retains the newest 256 events by default (configurable positive integer `audit_capacity`); `audit_dropped` counts evicted events. This bounds retained event count, not durable audit storage. Tenant-authorized access and operation correlation remain outstanding.
-
-### Scoped operator cancellation and correlated diagnostics (draft)
-
-[Control and audit decision record](docs/handoff-operator-control.md) · [Regression tests](tests/test_handoff_operator_control.py). A trusted coordinator may supply a single-use operation ID at admission. A tenant-authorized operator can request cancellation; an independent executor flag rejects late results before normalization even if the child suppresses or clears its cancellation. Identical operation IDs in another tenant remain isolated, and diagnostic reads require a separate permission. The legacy global diagnostic view remains trusted-only. The bounded in-memory snapshot is not a durable per-tenant audit trail; external effects are not rolled back. Run:
-
-```sh
-python -m unittest discover -s tests -p 'test_handoff*.py' -v
-```
-
-See [PR #25](https://github.com/shai-ar/ai-engineering-research-lab/pull/25) for exact CI evidence. Durable budgets and audit, bounded cancellation cleanup integration with PR #26, authenticated operator context, and maintainer review remain open.
+[Prior verified baseline](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49205710997/job/151373479560): seven session tests and 36 total tests passed at head `8e474211d4e5225a23db1633bf44567b57fcee9c`. New contention and timeout tests require fresh CI. Caller authentication, encryption, distributed consistency, complete historical checkpoint retention and production deployment are outside this experiment.
