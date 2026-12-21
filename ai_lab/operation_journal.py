@@ -148,31 +148,3 @@ class OperationJournal:
                  _fingerprint(request), expected_epoch))
             if cursor.rowcount != 1:
                 raise OperationConflict("operation unavailable or stale claimant")
-            db.execute("""CREATE TABLE IF NOT EXISTS operations (
-                tenant TEXT NOT NULL, operation TEXT NOT NULL, fingerprint TEXT NOT NULL,
-                state TEXT NOT NULL, result TEXT,
-                PRIMARY KEY (tenant, operation))""")
-
-    def claim(self, tenant, operation, request):
-        if not all(type(v) is str and v for v in (tenant, operation)):
-            raise OperationConflict("invalid operation identity")
-        fingerprint = hashlib.sha256(json.dumps(request, sort_keys=True,
-            separators=(",", ":"), allow_nan=False).encode()).hexdigest()
-        with closing(sqlite3.connect(self.path)) as db, db:
-            cursor = db.execute("INSERT OR IGNORE INTO operations VALUES (?, ?, ?, 'pending', NULL)",
-                                (tenant, operation, fingerprint))
-            if cursor.rowcount == 1:
-                return "claimed", None
-            row = db.execute("SELECT fingerprint, state, result FROM operations WHERE tenant=? AND operation=?",
-                             (tenant, operation)).fetchone()
-            if row[0] != fingerprint:
-                raise OperationConflict("operation identity conflict")
-            return row[1], json.loads(row[2]) if row[2] is not None else None
-
-    def complete(self, tenant, operation, result):
-        """Only the trusted claimant may call this after confirmed success."""
-        with closing(sqlite3.connect(self.path)) as db, db:
-            cursor = db.execute("UPDATE operations SET state='completed', result=? WHERE tenant=? AND operation=? AND state='pending'",
-                                (json.dumps(result, allow_nan=False), tenant, operation))
-            if cursor.rowcount != 1:
-                raise OperationConflict("operation unavailable or already completed")
