@@ -37,6 +37,25 @@ def lookup(journal, grant, tenant, agent, tool, session, operation, registry,
     return "completed", result
 
 
+def lookup_from_context(journal, grant, tenant, agent, tool, session, operation,
+                        registry, arguments, invocation_context, *,
+                        session_identity_resolver):
+    """Resolve identity from a host-authenticated context before journal access.
+
+    The resolver is a trusted dependency installed by the SDK/application
+    adapter. It must derive identity from authenticated invocation metadata,
+    never from tool arguments, user text, or a request-supplied session field.
+    This offline seam does not implement a vendor SDK or authenticate context.
+    """
+    if not callable(session_identity_resolver):
+        raise ToolDenied("session denied")
+    authenticated_session = session_identity_resolver(invocation_context)
+    if type(authenticated_session) is not str or not authenticated_session:
+        raise ToolDenied("session denied")
+    return lookup(journal, grant, tenant, agent, tool, session, operation,
+                  registry, arguments, authenticated_session=authenticated_session)
+
+
 def reconcile_lookup(journal, grant, tenant, agent, tool, session, operation,
                      arguments, *, authenticated_session, expected_epoch, confirmed_raw,
                      recovery_grant, operator):
