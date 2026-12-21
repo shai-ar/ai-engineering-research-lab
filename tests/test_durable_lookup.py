@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from ai_lab.durable_lookup import lookup
+from ai_lab.durable_lookup import lookup, lookup_from_context
 from ai_lab.operation_journal import OperationJournal
 from ai_lab.precall_authorization import Grant, ToolDenied
 from ai_lab.output_normalization import InvalidOutput
@@ -64,3 +64,32 @@ class DurableLookupTests(unittest.TestCase):
             self.call(spy, arguments={"unexpected": 1})
         self.assertEqual(spy.mock_calls, [])
         self.handler.assert_not_called()
+
+    def test_context_resolver_mismatch_denies_before_journal_and_dispatch(self):
+        spy, registry = Mock(), Mock()
+        resolver = Mock(return_value="different-session")
+        with self.assertRaises(ToolDenied):
+            lookup_from_context(spy, self.grant, "tenant", "agent", "read",
+                "session", "operation", registry, {}, {"authenticated": True},
+                session_identity_resolver=resolver)
+        resolver.assert_called_once_with({"authenticated": True})
+        self.assertEqual(spy.mock_calls, [])
+        self.assertEqual(registry.mock_calls, [])
+        self.handler.assert_not_called()
+
+    def test_context_resolver_identity_allows_normal_claim_and_completion(self):
+        resolver = Mock(return_value="session")
+        result = lookup_from_context(self.journal, self.grant, "tenant", "agent",
+            "read", "session", "operation", {"read": self.handler}, {},
+            {"authenticated": True}, session_identity_resolver=resolver)
+        self.assertEqual(result, ("completed", {"status": "ok", "count": 1}))
+        resolver.assert_called_once_with({"authenticated": True})
+        self.handler.assert_called_once_with()
+
+    def test_invalid_context_resolver_denies_before_journal(self):
+        spy = Mock()
+        with self.assertRaises(ToolDenied):
+            lookup_from_context(spy, self.grant, "tenant", "agent", "read",
+                "session", "operation", {}, {}, object(),
+                session_identity_resolver=None)
+        self.assertEqual(spy.mock_calls, [])
