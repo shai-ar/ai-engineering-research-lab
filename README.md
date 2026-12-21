@@ -161,3 +161,10 @@ python -m unittest discover -s tests -p test_durable_recovery_demo.py -v
 ```
 
 The synthetic scenario loses the upstream response, reopens SQLite, rejects another tenant, reconciles as an authorized operator and replays the redacted result. It observed one upstream invocation and a result count of two. Local validation and limitations are documented in the decision record; fresh current-head CI and maintainer review are required. No payment, production action or live model is involved.
+
+
+### Trusted invocation-context resolver (review increment)
+
+The durable lookup coordinator now exposes `lookup_from_context`, which obtains the authenticated session identity through an explicitly injected host/SDK resolver before entering journal claim or replay. A mismatch or missing/invalid resolver is denied before journal access and tool dispatch. The resolver is a trusted application dependency, not an authenticator: a vendor adapter must bind it to authenticated invocation metadata and never derive identity from tool arguments or user text. This is an offline integration seam; vendor SDK wiring, atomic grant revocation and deployment remain unverified.
+
+Reproduce with `python -m unittest discover -s tests -p test_durable_lookup.py -v` or the full `python -m unittest discover -s tests -v` suite. Head `0035b7ec937c79505b5b81caab457190aaad043d` passed 70 tests plus the MCP client and coordinator commands, security scan and secret audit. See [exact-head regression](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50824103423/job/156853979730), [security scan](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50824103465/job/156853978760), [secret scan](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/50824103524/job/156853978313) and [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28). These checks validate this component revision only; PR #28 remains draft with stacked-base reconciliation and maintainer review outstanding.
