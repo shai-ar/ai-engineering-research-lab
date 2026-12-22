@@ -3,7 +3,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from ai_lab.durable_lookup import (lookup, lookup_from_context,\n    AuthenticatedLookupContext, TrustedLookupAdapter)
+from ai_lab.durable_lookup import (
+    lookup, lookup_from_context, AuthenticatedLookupContext, TrustedLookupAdapter,
+)
 from ai_lab.operation_journal import OperationJournal
 from ai_lab.precall_authorization import Grant, ToolDenied
 from ai_lab.output_normalization import InvalidOutput
