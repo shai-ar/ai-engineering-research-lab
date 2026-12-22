@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from ai_lab.durable_lookup import lookup, lookup_from_context
+from ai_lab.durable_lookup import (lookup, lookup_from_context,\n    AuthenticatedLookupContext, TrustedLookupAdapter)
 from ai_lab.operation_journal import OperationJournal
 from ai_lab.precall_authorization import Grant, ToolDenied
 from ai_lab.output_normalization import InvalidOutput
@@ -93,3 +93,41 @@ class DurableLookupTests(unittest.TestCase):
                 "session", "operation", {}, {}, object(),
                 session_identity_resolver=None)
         self.assertEqual(spy.mock_calls, [])
+
+
+    def test_host_adapter_sources_all_identity_from_one_context(self):
+        identity = AuthenticatedLookupContext(
+            self.grant, "tenant", "agent", "read", "session"
+        )
+        resolver = Mock(return_value=identity)
+        adapter = TrustedLookupAdapter(resolver)
+        result = adapter.lookup(
+            self.journal, "operation", {"read": self.handler}, {},
+            {"host_authenticated": True},
+        )
+        self.assertEqual(result, ("completed", {"status": "ok", "count": 1}))
+        resolver.assert_called_once_with({"host_authenticated": True})
+        self.handler.assert_called_once_with()
+
+    def test_host_adapter_rejects_malformed_context_before_side_effects(self):
+        resolver = Mock(return_value={"tenant": "tenant", "session": "session"})
+        adapter = TrustedLookupAdapter(resolver)
+        journal, registry = Mock(), Mock()
+        with self.assertRaises(ToolDenied):
+            adapter.lookup(journal, "operation", registry, {}, object())
+        self.assertEqual(journal.mock_calls, [])
+        self.assertEqual(registry.mock_calls, [])
+        self.handler.assert_not_called()
+
+    def test_host_adapter_rejects_mismatched_grant_before_side_effects(self):
+        identity = AuthenticatedLookupContext(
+            Grant("other-tenant", "agent", frozenset({"read"})),
+            "tenant", "agent", "read", "session",
+        )
+        adapter = TrustedLookupAdapter(Mock(return_value=identity))
+        journal, registry = Mock(), Mock()
+        with self.assertRaises(ToolDenied):
+            adapter.lookup(journal, "operation", registry, {}, object())
+        self.assertEqual(journal.mock_calls, [])
+        self.assertEqual(registry.mock_calls, [])
+        self.handler.assert_not_called()
