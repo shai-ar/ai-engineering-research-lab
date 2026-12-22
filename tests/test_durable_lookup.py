@@ -133,3 +133,28 @@ class DurableLookupTests(unittest.TestCase):
         self.assertEqual(journal.mock_calls, [])
         self.assertEqual(registry.mock_calls, [])
         self.handler.assert_not_called()
+
+
+    def test_host_adapter_rejects_tenant_agent_and_tool_mismatches_before_side_effects(self):
+        identities = (
+            AuthenticatedLookupContext(
+                self.grant, "other-tenant", "agent", "read", "session"
+            ),
+            AuthenticatedLookupContext(
+                self.grant, "tenant", "other-agent", "read", "session"
+            ),
+            AuthenticatedLookupContext(
+                self.grant, "tenant", "agent", "write", "session"
+            ),
+        )
+        for identity in identities:
+            with self.subTest(identity=identity):
+                resolver = Mock(return_value=identity)
+                adapter = TrustedLookupAdapter(resolver)
+                journal, registry = Mock(), Mock()
+                with self.assertRaises(ToolDenied):
+                    adapter.lookup(journal, "operation", registry, {}, object())
+                resolver.assert_called_once()
+                self.assertEqual(journal.mock_calls, [])
+                self.assertEqual(registry.mock_calls, [])
+                self.handler.assert_not_called()
