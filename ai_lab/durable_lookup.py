@@ -74,3 +74,48 @@ def reconcile_lookup(journal, grant, tenant, agent, tool, session, operation,
         operation, {}, result, authenticated_session=authenticated_session,
         expected_epoch=expected_epoch, recovery_grant=recovery_grant, operator=operator)
     return "completed", result
+
+
+from dataclasses import dataclass
+from ai_lab.precall_authorization import Grant
+
+
+@dataclass(frozen=True)
+class AuthenticatedLookupContext:
+    """Identity material resolved from one host-authenticated invocation."""
+
+    grant: Grant
+    tenant: str
+    agent: str
+    tool: str
+    session: str
+
+
+class TrustedLookupAdapter:
+    """Host-owned adapter; never expose this object or resolver to tool callers.
+
+    The host installs the resolver from its authenticated SDK/coordinator
+    integration. All authorization identity fields are returned together from
+    that one invocation context; this method accepts no caller-supplied
+    tenant, principal, tool, session, or grant overrides. This is an offline
+    adapter contract, not a vendor SDK authenticator.
+    """
+
+    def __init__(self, identity_resolver):
+        if not callable(identity_resolver):
+            raise ToolDenied("invocation context denied")
+        self.__identity_resolver = identity_resolver
+
+    def lookup(self, journal, operation, registry, arguments, invocation_context):
+        identity = self.__identity_resolver(invocation_context)
+        if (type(identity) is not AuthenticatedLookupContext
+                or type(identity.grant) is not Grant
+                or not all(type(value) is str and value for value in (
+                    identity.tenant, identity.agent, identity.tool, identity.session
+                ))):
+            raise ToolDenied("invocation context denied")
+        return lookup(
+            journal, identity.grant, identity.tenant, identity.agent,
+            identity.tool, identity.session, operation, registry, arguments,
+            authenticated_session=identity.session,
+        )
