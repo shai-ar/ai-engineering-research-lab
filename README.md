@@ -85,6 +85,10 @@ Source: [MCP client](ai_lab/mcp_client.py), [server](ai_lab/mcp_server.py), [spe
 
 Run `python -m unittest discover -s tests -v` after installing `requirements-ai.txt`; target asynchronous coverage with `python -m unittest discover -s tests -p test_async_lookup.py -v`.
 
+### Host-owned invocation identity adapter
+
+The dependent [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28) adds an offline `TrustedLookupAdapter` contract: a host-installed resolver derives the grant, tenant, agent, tool and session together from one authenticated invocation context. The adapter accepts no separate caller-supplied identity overrides and rejects malformed or mismatched context before journal access or dispatch. The host must own the resolver and must not expose the adapter to tool callers. This is not vendor SDK authentication. Focused reproduction: `python -m unittest discover -s tests -p test_durable_lookup.py -v`. Current review head `b0977520d8081fd2b4f2478916384a6c209c3aaf` is under exact-head CI after correcting a test import; keep the PR draft until regression, security and secret-audit checks pass and maintainers review the trust boundary.
+
 Historical synchronous revision `8346e9479f9bd2c21033d72313677514b6f68d3a`: [46 tests passed](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49830346575/job/153536325991). See PR #20 for revision-specific CI and review status. Vendor SDK integration, durable retries and recovery remain separate outstanding work; no deployment claimed.
 
 ## Rights and responsible contributions
@@ -95,10 +99,8 @@ Historical synchronous revision `8346e9479f9bd2c21033d72313677514b6f68d3a`: [46 
 
 [Context-bound single-use approval](docs/context-approval.md) — synthetic release queue with atomic approval consumption; run `python -m ai_lab.context_approval`. No actual deployment or live model.
 
-## Tenant-scoped session persistence (research draft)
+## Tenant-scoped session persistence
 
-[Implementation](ai_lab/session_lineage.py) · [Regression tests](tests/test_session_lineage.py) · [Review #15](https://github.com/shai-ar/ai-engineering-research-lab/pull/15) · [Acceptance criteria #7](https://github.com/shai-ar/ai-engineering-research-lab/issues/7).
+[Implementation](ai_lab/session_lineage.py) · [Regression tests](tests/test_session_lineage.py) · [Merged research PR #15](https://github.com/shai-ar/ai-engineering-research-lab/pull/15) · [Merged checkpoint PR #24](https://github.com/shai-ar/ai-engineering-research-lab/pull/24) · [Acceptance criteria #7](https://github.com/shai-ar/ai-engineering-research-lab/issues/7).
 
-Run `python -m unittest discover -s tests -p test_session_lineage.py -v`. The standard-library SQLite reference uses tenant-scoped identifiers, atomic optimistic checkpoints and independent fork snapshots. Storage contention raises `SessionBusy`; callers must bound retries and re-read state before retrying ambiguous outcomes. The configurable SQLite lock wait defaults to five seconds (0–60 seconds supported); this is not an end-to-end deadline. Stale versions raise `SessionConflict`. No automatic retry or external side-effect idempotency is provided.
-
-[Prior verified baseline](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49205710997/job/151373479560): seven session tests and 36 total tests passed at head `8e474211d4e5225a23db1633bf44567b57fcee9c`. New contention and timeout tests require fresh CI. Caller authentication, encryption, distributed consistency, complete historical checkpoint retention and production deployment are outside this experiment.
+The original session-lineage research PR #15 merged on 2026-12-20 at `2afa5e739f2894d6a22f5985e9b035e02776f625`. The later tenant-scoped checkpoint integration PR #24 merged on 2026-12-21 at `2050c2ebb2070a640fe78e041f9ad2617acece14`; its reviewed head passed specification regression, security verification and secret audit. Run `python -m unittest discover -s tests -p test_session_lineage.py -v` and `python -m unittest discover -s tests -p test_session_checkpoints.py -v`. The standard-library SQLite reference uses tenant-scoped identifiers, atomic optimistic checkpoints and independent fork snapshots. Storage contention raises `SessionBusy`; callers must bound retries and re-read state before retrying ambiguous outcomes. Caller authentication, encryption, distributed consistency, complete historical checkpoint retention and production deployment remain outside this experiment. Durable operation identity and trusted completion are tracked separately in [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28).
