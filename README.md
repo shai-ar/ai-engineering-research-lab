@@ -95,10 +95,23 @@ Historical synchronous revision `8346e9479f9bd2c21033d72313677514b6f68d3a`: [46 
 
 [Context-bound single-use approval](docs/context-approval.md) — synthetic release queue with atomic approval consumption; run `python -m ai_lab.context_approval`. No actual deployment or live model.
 
-## Tenant-scoped session persistence (research draft)
+## Tenant-scoped session and operation recovery (merged references)
 
-[Implementation](ai_lab/session_lineage.py) · [Regression tests](tests/test_session_lineage.py) · [Review #15](https://github.com/shai-ar/ai-engineering-research-lab/pull/15) · [Acceptance criteria #7](https://github.com/shai-ar/ai-engineering-research-lab/issues/7).
+The local SQLite session-lineage reference [merged in PR #15](https://github.com/shai-ar/ai-engineering-research-lab/pull/15) on 2026-12-16. Its reviewed head `4575eface8e75e7145f1a653bec80fea4e2a6a50` passed nine session tests and 38 total tests; [security verification](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49205971868) and [secret audit](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49205971881) also succeeded. The follow-up [PR #24](https://github.com/shai-ar/ai-engineering-research-lab/pull/24) merged on 2026-12-21 at `2050c2ebb2070a640fe78e041f9ad2617acece14`; its tested head `4dc3e847b6e76fc3b394ff71a06e7bc4a89f37ec` has successful specification regression, security verification and secret audit workflows.
 
-Run `python -m unittest discover -s tests -p test_session_lineage.py -v`. The standard-library SQLite reference uses tenant-scoped identifiers, atomic optimistic checkpoints and independent fork snapshots. Storage contention raises `SessionBusy`; callers must bound retries and re-read state before retrying ambiguous outcomes. The configurable SQLite lock wait defaults to five seconds (0–60 seconds supported); this is not an end-to-end deadline. Stale versions raise `SessionConflict`. No automatic retry or external side-effect idempotency is provided.
+Reproduce the focused components:
 
-[Prior verified baseline](https://github.com/shai-ar/ai-engineering-research-lab/actions/runs/49205710997/job/151373479560): seven session tests and 36 total tests passed at head `8e474211d4e5225a23db1633bf44567b57fcee9c`. New contention and timeout tests require fresh CI. Caller authentication, encryption, distributed consistency, complete historical checkpoint retention and production deployment are outside this experiment.
+```bash
+python -m unittest discover -s tests -p test_session_lineage.py -v
+python -m unittest discover -s tests -p test_session_checkpoints.py -v
+python -m unittest discover -s tests -p test_operation_journal.py -v
+```
+
+The standard-library SQLite examples use tenant-scoped identifiers, optimistic checkpoint versions, independent fork snapshots and a durable operation journal with request fingerprints, replay and explicit reconciliation of pending operations. Tenant identity remains an authenticated host input. SQLite is local: distributed consistency, immutable archival retention, automatic retry, external-side-effect exactly-once execution, encryption and production deployment are not established.
+
+### Active integration boundaries
+
+- [PR #28](https://github.com/shai-ar/ai-engineering-research-lab/pull/28) composes durable operation recovery with the existing authorization and normalization components. At head `5d3eb06e3f153e6bb08af162cf6dfa51db850e34`, all three pull-request workflows succeeded; the specification job reports 115 tests passed. The trusted invocation adapter is an offline contract, not vendor SDK authentication. Coordinator integration, atomic grant revocation, authenticated operator approval and durable audit, external-effect reconciliation and maintainer review remain separate gates.
+- [PR #26](https://github.com/shai-ar/ai-engineering-research-lab/pull/26) covers asynchronous cancellation and late-result rejection. Its current head `a872da01cc998c931104bd4c5ee849c44d0cf03e` has three successful push-triggered workflows, but no pull-request-event runs were returned. It remains non-mergeable and diverged from current `main`; those push checks do not establish clean integration.
+
+The [session acceptance criteria](https://github.com/shai-ar/ai-engineering-research-lab/issues/7) and [session-lineage research record](https://github.com/shai-ar/ai-engineering-research-lab/issues/15) retain the original trust boundaries and historical evidence.
