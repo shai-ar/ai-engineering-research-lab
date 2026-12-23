@@ -64,16 +64,3 @@ def reconcile_fenced_authorized(journal, grant, tenant, agent, tool, session, op
     authorize_recovery(recovery_grant, tenant, operator)
     journal.reconcile_fenced(tenant, operation, _request(agent, tool, session, arguments),
                              expected_epoch, result)
-from ai_lab.precall_authorization import authorize
-
-
-def claim_authorized(journal, grant, tenant, agent, tool, session, operation, arguments):
-    """Use a current trusted grant on every attempt, including completed replay.
-
-    The caller must authenticate session ownership and validate arguments.
-    A grant snapshot does not provide atomic revocation during a call.
-    """
-    authorize(grant, tenant, agent, tool)
-    return journal.claim(tenant, operation, {
-        "agent": agent, "tool": tool, "session": session, "arguments": arguments,
-    })
